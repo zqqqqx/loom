@@ -1,43 +1,42 @@
 //! Block textures and the game font, read from the player's own Minecraft files. They belong to Mojang and are never shipped.
 use std::{fs, io::Read, path::PathBuf};
 
-pub const TEXTURES: [&str; 20] = [
-    "",
-    "grass_block_top",
-    "grass_block_side",
-    "dirt",
-    "stone",
-    "deepslate",
-    "cherry_log_top",
-    "cherry_log",
-    "spruce_log",
-    "cherry_leaves",
-    "spruce_leaves",
-    "gold_ore",
-    "diamond_ore",
-    "glowstone",
-    "snow",
-    "sand",
-    "obsidian",
-    "cobblestone",
-    "moss_block",
-    "oak_planks",
+/// Name and a stand-in colour for as long as Minecraft is not downloaded yet.
+pub const TEXTURES: [(&str, [u8; 3]); 17] = [
+    ("", [255; 3]),
+    ("grass_block_top", [150; 3]),
+    ("grass_block_side", [134, 96, 67]),
+    ("dirt", [134, 96, 67]),
+    ("stone", [126; 3]),
+    ("deepslate", [80, 80, 84]),
+    ("cherry_log_top", [185, 141, 137]),
+    ("cherry_log", [55, 33, 44]),
+    ("spruce_log", [59, 38, 17]),
+    ("cherry_leaves", [229, 173, 194]),
+    ("spruce_leaves", [126; 3]),
+    ("gold_ore", [145, 134, 107]),
+    ("diamond_ore", [121, 141, 141]),
+    ("glowstone", [172, 131, 84]),
+    ("snow", [249, 254, 254]),
+    ("sand", [219, 207, 163]),
+    ("obsidian", [15, 11, 25]),
 ];
 
 pub struct Assets {
-    /// 16x16 RGBA per entry of TEXTURES; plain white where a texture is missing.
+    /// 16x16 RGBA per entry of TEXTURES; the stand-in colour where a texture is missing.
     pub layers: Vec<u8>,
     /// 128x128, true where the font bitmap is set.
     pub font: Option<Vec<bool>>,
 }
 
-// shortcut: looks for a 26.3 jar other launchers left behind, replace once Loom downloads the game itself (stage 2)
+/// Loom's own download first, then what other launchers left behind, so the very first start already has textures.
 fn find_jar() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("LOOM_JAR") {
         return Some(p.into());
     }
     let roaming = PathBuf::from(std::env::var_os("APPDATA")?);
     [
+        "Loom/versions",
         ".minecraft/versions",
         "ModrinthApp/meta/versions",
         "norisk/NoRiskClientV3/meta/versions",
@@ -89,12 +88,12 @@ pub fn load() -> Assets {
         Some(image::load_from_memory(&bytes).ok()?.to_rgba8())
     };
     let mut layers = Vec::with_capacity(TEXTURES.len() * 1024);
-    for name in TEXTURES {
+    for (name, [r, g, b]) in TEXTURES {
         match read(format!("assets/minecraft/textures/block/{name}.png"))
             .filter(|i| i.width() == 16 && i.height() >= 16)
         {
             Some(i) => layers.extend_from_slice(&fill_holes(&i.as_raw()[..1024])),
-            None => layers.extend_from_slice(&[255; 1024]),
+            None => layers.extend([r, g, b, 255].repeat(256)),
         }
     }
     let font = read("assets/minecraft/textures/font/ascii.png".into())

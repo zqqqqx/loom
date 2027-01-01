@@ -11,6 +11,8 @@ const SAMPLES: u32 = 4;
 const SHADOW_SIZE: u32 = 2048;
 /// Animation frames (30 per second in the mockup) where a switch starts and is finished.
 pub const SWITCH: Range<f32> = 18.0..104.0;
+/// Part of the same timeline in which the new island grows from nothing to complete.
+pub const BUILD: Range<f32> = 46.0..104.0;
 pub const SETTLED: f32 = 1000.0;
 
 #[repr(C)]
@@ -193,7 +195,7 @@ fn build_islands() -> (Vec<Instance>, Vec<Island>) {
     let layer = |t: &str| {
         TEXTURES
             .iter()
-            .position(|x| *x == t)
+            .position(|x| x.0 == t)
             .expect("texture listed in TEXTURES") as u32
     };
     for blocks in parse_islands(include_str!("../assets/islands.txt")) {

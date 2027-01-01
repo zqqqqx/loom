@@ -1,14 +1,25 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod account;
 mod app;
 mod blocks;
+mod game;
 mod headless;
+mod net;
 mod scene;
+mod session;
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let shot = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--bench"] => {
             headless::bench();
+            return Ok(());
+        }
+        ["--install", version] => {
+            let result = game::prepare(version, &|done, total| {
+                println!("{} / {} MB", done >> 20, total >> 20)
+            });
+            println!("{}", result.map_or_else(|e| e, |_| "ready".into()));
             return Ok(());
         }
         ["--shot", path, frame, dive] => {
@@ -26,14 +37,23 @@ fn main() -> eframe::Result {
         }),
         _ => None,
     };
+    let testing = shot.is_some();
+    let mut viewport = eframe::egui::ViewportBuilder::default()
+        .with_title("Loom")
+        .with_inner_size([1280.0, 720.0])
+        .with_min_inner_size([960.0, 540.0])
+        .with_decorations(false);
+    if testing {
+        // Tests must not get in the way of whoever is using the PC.
+        viewport = viewport
+            .with_position([-20000.0, -20000.0])
+            .with_active(false)
+            .with_taskbar(false);
+    }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("Loom")
-            .with_inner_size([1280.0, 720.0])
-            .with_min_inner_size([960.0, 540.0])
-            .with_decorations(false),
+        viewport,
         renderer: eframe::Renderer::Wgpu,
-        centered: true,
+        centered: !testing,
         ..Default::default()
     };
     eframe::run_native(

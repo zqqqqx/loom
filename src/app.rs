@@ -1,5 +1,10 @@
-//! Stage 1 window: start view, pack switch and the dive after Play. Packs are still fixed samples.
-use crate::scene::{self, SETTLED, SWITCH, Scene, View};
+//! The window: start view, pack switch, sign-in, loading and the dive into the game.
+// shortcut: packs are still fixed and only the first one can be played, real packs come with stage 3
+use crate::{
+    game,
+    scene::{self, SETTLED, SWITCH, Scene, View},
+    session::{Session, Stage},
+};
 use eframe::{
     egui::{
         self, Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Vec2, ViewportCommand, pos2,
@@ -7,18 +12,35 @@ use eframe::{
     },
     egui_wgpu, wgpu,
 };
-use std::time::Instant;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Instant,
+};
 
 const PACKS: [&str; 4] = ["Fabric 26.3", "Survival", "Adventure", "PvP"];
+const VERSION: &str = "26.3";
+const FOLDER: &str = "fabric-26.3";
 const SWITCH_TIME: f32 = 1.1;
 const DIVE_TIME: f32 = 1.7;
-const DARK_TIME: f32 = 0.6;
-const BACK_TIME: f32 = 0.5;
+const RETURN_TIME: f32 = 0.5;
 
 enum Motion {
     Still,
-    Switch { from: usize, since: Instant },
-    Dive { since: Instant },
+    Switch {
+        from: usize,
+        since: Instant,
+    },
+    Dive {
+        since: Instant,
+    },
+    /// The game is running and the window is hidden.
+    Away,
+    Return {
+        since: Instant,
+    },
 }
 
 /// Developer option: start a motion after a second, save a picture `delay` seconds later, then quit.
@@ -31,6 +53,14 @@ pub struct Shot {
 pub struct App {
     font: Option<Vec<bool>>,
     gpu: String,
+    session: Session,
+    last_stage: Stage,
+    show_window: Arc<dyn Fn(bool) + Send + Sync>,
+    /// Set by the tray icon and when the game ends.
+    wake: Arc<AtomicBool>,
+    tray: Option<tray_icon::TrayIcon>,
+    /// The sign-in code is in the clipboard.
+    copied: bool,
     current: usize,
     motion: Motion,
     sway: Vec2,
@@ -136,6 +166,83 @@ fn pixel_text(
     painter.add(mesh);
 }
 
+/// A small grass block for the tray.
+fn tray_image() -> tray_icon::Icon {
+    let pixel = |i: u32| {
+        let (x, y) = (i % 16, i / 16);
+        if y < 4 + (x * 7 + 3) % 3 {
+            [106, 170, 64, 255]
+        } else if (x * 5 + y * 3) % 7 == 0 {
+            [110, 78, 54, 255]
+        } else {
+            [134, 96, 67, 255]
+        }
+    };
+    tray_icon::Icon::from_rgba((0..256).flat_map(pixel).collect(), 16, 16).expect("16x16 icon")
+}
+
+/// Opens a web page or file with the program Windows uses for it.
+fn open(target: impl AsRef<std::ffi::OsStr>) {
+    let _ = std::process::Command::new("explorer").arg(target).spawn();
+}
+
+/// Texts of the two buttons and the line above them.
+struct Controls {
+    line: String,
+    main: &'static str,
+    enabled: bool,
+    second: Option<(&'static str, bool)>,
+}
+
+fn controls(stage: &Stage, playable: bool, copied: bool) -> Controls {
+    let c = |line: &str, main, enabled, second| Controls {
+        line: line.into(),
+        main,
+        enabled,
+        second,
+    };
+    match stage {
+        _ if !playable => c("Sample pack", "Play", false, None),
+        Stage::SignedOut => c(
+            "Sign in with the Microsoft account that owns Minecraft",
+            "Sign in",
+            true,
+            None,
+        ),
+        Stage::Code { url, .. } => {
+            let page = url
+                .trim_start_matches("https://")
+                .trim_start_matches("www.");
+            let line = if copied {
+                format!("Copied  ·  Paste it on {page}")
+            } else {
+                format!("Click the code to copy it, then enter it on {page}")
+            };
+            c(&line, "Open page", true, Some(("Cancel", true)))
+        }
+        Stage::Busy(what) => c(what, "Wait", false, None),
+        Stage::Ready => c(
+            "Minecraft 26.3  ·  Fabric",
+            "Play",
+            true,
+            Some(("Mods", false)),
+        ),
+        Stage::Loading { done, total } => c(
+            &format!("Downloading  ·  {} of {} MB", done >> 20, total >> 20),
+            "",
+            false,
+            None,
+        ),
+        Stage::Running => c("Minecraft is running", "Playing", false, None),
+        Stage::Failed(message, log) => c(
+            message,
+            "Try again",
+            true,
+            log.then_some(("Open log", true)),
+        ),
+    }
+}
+
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<Shot>) -> Self {
         let gpu = cc.wgpu_render_state.as_ref().expect("wgpu backend");
@@ -144,10 +251,9 @@ impl App {
         let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:/Windows".into());
         if let Ok(bytes) = std::fs::read(format!("{windows}/Fonts/SegUIVar.ttf")) {
             let mut fonts = egui::FontDefinitions::default();
-            fonts.font_data.insert(
-                "segoe".into(),
-                std::sync::Arc::new(egui::FontData::from_owned(bytes)),
-            );
+            fonts
+                .font_data
+                .insert("segoe".into(), Arc::new(egui::FontData::from_owned(bytes)));
             fonts
                 .families
                 .entry(egui::FontFamily::Proportional)
@@ -155,9 +261,51 @@ impl App {
                 .insert(0, "segoe".into());
             cc.egui_ctx.set_fonts(fonts);
         }
+        // Hidden windows are not redrawn, so the tray and the game thread talk to the window directly.
+        // Weak, because the program only ends once nobody holds the window any more.
+        let window = cc.winit_window().map(Arc::downgrade);
+        let take_focus = shot.is_none();
+        let show_window: Arc<dyn Fn(bool) + Send + Sync> = Arc::new(move |show| {
+            if let Some(w) = window.as_ref().and_then(std::sync::Weak::upgrade) {
+                w.set_visible(show);
+                if show && take_focus {
+                    w.focus_window();
+                }
+            }
+        });
+        let wake = Arc::new(AtomicBool::new(false));
+        let come_back = {
+            let (show, wake, ctx) = (show_window.clone(), wake.clone(), cc.egui_ctx.clone());
+            move |back: bool| {
+                if back {
+                    wake.store(true, Ordering::Relaxed);
+                    show(true);
+                }
+                ctx.request_repaint();
+            }
+        };
+        let from_tray = come_back.clone();
+        tray_icon::TrayIconEvent::set_event_handler(Some(move |e| {
+            if matches!(
+                e,
+                tray_icon::TrayIconEvent::Click {
+                    button_state: tray_icon::MouseButtonState::Up,
+                    ..
+                }
+            ) {
+                from_tray(true);
+            }
+        }));
+        let session = Session::new(come_back);
         Self {
             font,
             gpu: gpu.adapter.get_info().name,
+            last_stage: session.stage(),
+            session,
+            show_window,
+            wake,
+            tray: None,
+            copied: false,
             current: 0,
             motion: Motion::Still,
             sway: Vec2::ZERO,
@@ -168,7 +316,15 @@ impl App {
     }
 
     fn go_to(&mut self, pack: usize) {
-        if matches!(self.motion, Motion::Still) && pack < PACKS.len() && pack != self.current {
+        let free = matches!(
+            self.last_stage,
+            Stage::SignedOut | Stage::Ready | Stage::Failed(..)
+        );
+        if free
+            && matches!(self.motion, Motion::Still)
+            && pack < PACKS.len()
+            && pack != self.current
+        {
             self.motion = Motion::Switch {
                 from: self.current,
                 since: Instant::now(),
@@ -178,7 +334,7 @@ impl App {
     }
 
     fn input(&mut self, ctx: &egui::Context) {
-        let (step, play, speed) = ctx.input(|i| {
+        let (step, enter, speed) = ctx.input(|i| {
             let wheel: f32 = i
                 .events
                 .iter()
@@ -203,16 +359,96 @@ impl App {
         if step != 0 {
             self.go_to(self.current.wrapping_add_signed(step as isize));
         }
-        if play {
-            self.play();
+        if enter {
+            self.main_button(ctx);
         }
     }
 
-    fn play(&mut self) {
-        if matches!(self.motion, Motion::Still) {
-            self.motion = Motion::Dive {
-                since: Instant::now(),
-            };
+    fn main_button(&mut self, ctx: &egui::Context) {
+        if self.current != 0 || !matches!(self.motion, Motion::Still) {
+            return;
+        }
+        match &self.last_stage {
+            Stage::SignedOut => self.session.sign_in(),
+            Stage::Code { url, .. } => {
+                if url.starts_with("https://") {
+                    open(url);
+                }
+                self.copy_code(ctx);
+            }
+            Stage::Ready | Stage::Failed(..) => self.session.play(VERSION, FOLDER),
+            Stage::Busy(_) | Stage::Loading { .. } | Stage::Running => {}
+        }
+    }
+
+    fn copy_code(&mut self, ctx: &egui::Context) {
+        if let Stage::Code { code, .. } = &self.last_stage {
+            ctx.copy_text(code.clone());
+            self.copied = true;
+        }
+    }
+
+    fn second_button(&self) {
+        match self.last_stage {
+            Stage::Code { .. } => self.session.cancel(),
+            Stage::Failed(_, true) => open(game::pack_dir(FOLDER).join("logs").join("latest.log")),
+            _ => {}
+        }
+    }
+
+    /// Reacts to what the background threads did since the last picture.
+    fn follow_session(&mut self, frame: &eframe::Frame) {
+        let stage = self.session.stage();
+        if stage != self.last_stage {
+            if stage == Stage::Running {
+                self.motion = Motion::Dive {
+                    since: Instant::now(),
+                };
+            }
+            // The first download brings the textures and the font.
+            if self.font.is_none()
+                && matches!(stage, Stage::Busy(_))
+                && let Some(gpu) = frame.wgpu_render_state()
+            {
+                let (scene, font) = scene::load(&gpu.device, &gpu.queue, gpu.target_format);
+                gpu.renderer.write().callback_resources.insert(scene);
+                self.font = font;
+            }
+            self.copied = false;
+            self.last_stage = stage;
+        }
+        let running = self.last_stage == Stage::Running;
+        if !running {
+            self.tray = None;
+        }
+        let woken = self.wake.swap(false, Ordering::Relaxed);
+        match self.motion {
+            Motion::Dive { since } if since.elapsed().as_secs_f32() > DIVE_TIME + 0.1 => {
+                self.motion = if running {
+                    Motion::Away
+                } else {
+                    Motion::Return {
+                        since: Instant::now(),
+                    }
+                };
+                if running {
+                    self.tray = tray_icon::TrayIconBuilder::new()
+                        .with_tooltip("Loom")
+                        .with_icon(tray_image())
+                        .build()
+                        .ok();
+                    // Without a tray icon the window could not be brought back by hand, so it stays.
+                    if self.tray.is_some() {
+                        (self.show_window)(false);
+                    }
+                }
+            }
+            Motion::Away if woken || !running => {
+                self.motion = Motion::Return {
+                    since: Instant::now(),
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -222,8 +458,9 @@ impl eframe::App for App {
         [0.0, 0.0, 0.0, 1.0]
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.follow_session(frame);
         self.input(&ctx);
         let screen = ctx.content_rect();
         let s = screen.height() / 1080.0;
@@ -254,24 +491,28 @@ impl eframe::App for App {
             }
             Motion::Dive { since } => {
                 let t = since.elapsed().as_secs_f32();
-                let back = DIVE_TIME + DARK_TIME;
-                interface = if t < back {
-                    1.0 - ramp(t, 0.0, 0.35)
-                } else {
-                    ramp(t, back + 0.1, back + BACK_TIME)
-                };
-                dark = if t < back {
-                    ramp(t, DIVE_TIME - 0.3, DIVE_TIME)
-                } else {
-                    1.0 - ramp(t, back, back + BACK_TIME)
-                };
-                view.dive = if t < back { t / DIVE_TIME } else { 0.0 };
-                if t >= back + BACK_TIME {
+                interface = 1.0 - ramp(t, 0.0, 0.35);
+                dark = ramp(t, DIVE_TIME - 0.3, DIVE_TIME);
+                view.dive = t / DIVE_TIME;
+            }
+            Motion::Away => (interface, dark) = (0.0, 1.0),
+            Motion::Return { since } => {
+                let t = since.elapsed().as_secs_f32();
+                interface = ramp(t, 0.1, RETURN_TIME);
+                dark = 1.0 - ramp(t, 0.0, RETURN_TIME);
+                if t >= RETURN_TIME {
                     self.motion = Motion::Still;
                 }
             }
         }
-        let moving = !matches!(self.motion, Motion::Still);
+        // While downloading, the island is the progress bar.
+        if let Stage::Loading { done, total } = self.last_stage
+            && total > 0
+        {
+            view.frame = scene::BUILD.start
+                + (scene::BUILD.end - scene::BUILD.start) * (done as f32 / total as f32);
+        }
+        let moving = !matches!(self.motion, Motion::Still | Motion::Away);
 
         // The island turns a little with the mouse and rests when the mouse does.
         let goal = ctx.pointer_hover_pos().map_or(Vec2::ZERO, |p| {
@@ -296,8 +537,10 @@ impl eframe::App for App {
 
         // A soft shade keeps the text readable.
         let mut shade = egui::Mesh::default();
-        let top = screen.bottom() - 560.0 * s;
-        for (y, a) in [(top, 0.0), (screen.bottom(), 0.82 * interface)] {
+        for (y, a) in [
+            (screen.bottom() - 560.0 * s, 0.0),
+            (screen.bottom(), 0.82 * interface),
+        ] {
             let c = Color32::from_black_alpha((a * 255.0) as u8);
             shade.colored_vertex(pos2(screen.left(), y), c);
             shade.colored_vertex(pos2(screen.right(), y), c);
@@ -319,14 +562,25 @@ impl eframe::App for App {
             let full = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!full));
         }
-        let button = |id: &str, label: &str, rect: Rect| {
-            let r = ui
-                .interact(rect, ui.scope_id().with(id), Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-            r
+        let button = |id: &str, label: &str, enabled: bool, rect: Rect| {
+            let r = ui.interact(
+                rect,
+                ui.scope_id().with(id),
+                if enabled {
+                    Sense::click()
+                } else {
+                    Sense::hover()
+                },
+            );
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+            if enabled {
+                r.on_hover_cursor(egui::CursorIcon::PointingHand)
+            } else {
+                r
+            }
         };
         let font = self.font.as_ref();
+        let small = FontId::proportional(20.0 * s);
         pixel_text(
             &painter,
             font,
@@ -344,7 +598,12 @@ impl eframe::App for App {
                 screen.right() - (58.0 + 56.0 * i as f32) * s,
                 screen.top() + 56.0 * s,
             );
-            let r = button(id, label, Rect::from_center_size(c, Vec2::splat(52.0 * s)));
+            let r = button(
+                id,
+                label,
+                true,
+                Rect::from_center_size(c, Vec2::splat(52.0 * s)),
+            );
             let stroke = Stroke::new(
                 1.6 * s,
                 white(interface * if r.hovered() { 1.0 } else { 0.75 }),
@@ -364,51 +623,130 @@ impl eframe::App for App {
                 });
             }
         }
+        if let Some(name) = self.session.name() {
+            let free = matches!(self.last_stage, Stage::Ready | Stage::Failed(..));
+            let rect = Rect::from_min_max(
+                pos2(screen.right() - 400.0 * s, screen.top() + 30.0 * s),
+                pos2(screen.right() - 160.0 * s, screen.top() + 82.0 * s),
+            );
+            let r = button("account", "Sign out", free, rect);
+            let label = if free && r.hovered() {
+                "Sign out"
+            } else {
+                &name
+            };
+            painter.text(
+                rect.right_center(),
+                Align2::RIGHT_CENTER,
+                label,
+                small.clone(),
+                white(interface * if r.hovered() { 1.0 } else { 0.74 }),
+            );
+            if r.clicked() {
+                self.session.sign_out();
+            }
+        }
 
         let x = screen.center().x;
         let y = |v: f32| screen.top() + v * s;
+        let stage = self.last_stage.clone();
+        let heading = if let Stage::Code { code, .. } = &stage {
+            code
+        } else {
+            PACKS[shown]
+        };
         pixel_text(
             &painter,
             font,
-            PACKS[shown],
+            heading,
             pos2(x, y(726.0)),
             11.0 * s,
             false,
             white(title * interface),
         );
+        let code_rect = Rect::from_center_size(pos2(x, y(770.0)), vec2(640.0, 110.0) * s);
+        let code_clicked = matches!(stage, Stage::Code { .. })
+            && button("code", "Copy code", true, code_rect).clicked();
+        let Controls {
+            line,
+            main,
+            enabled,
+            second,
+        } = controls(&stage, self.current == 0, self.copied);
         painter.text(
             pos2(x, y(850.0)),
             Align2::CENTER_CENTER,
-            "Minecraft 26.3  ·  Sample pack",
-            FontId::proportional(20.0 * s),
+            line,
+            small.clone(),
             white(0.74 * interface),
         );
-        let play = Rect::from_min_size(pos2(x - 179.0 * s, y(900.0)), vec2(232.0, 64.0) * s);
-        let mods = Rect::from_min_size(pos2(x + 69.0 * s, y(900.0)), vec2(110.0, 64.0) * s);
-        let play_button = button("play", "Play", play);
-        let hover = ctx.animate_bool(play_button.id, play_button.hovered());
-        painter.rect_filled(play, 4.0 * s, white(interface * (1.0 - 0.14 * hover)));
-        pixel_text(
-            &painter,
-            font,
-            "Play",
-            play.center() - vec2(0.0, 16.0 * s),
-            4.0 * s,
-            false,
-            Color32::from_black_alpha((interface * 250.0) as u8),
-        );
-        painter.rect_filled(mods, 4.0 * s, white(0.1 * interface));
-        painter.text(
-            mods.center(),
-            Align2::CENTER_CENTER,
-            "Mods",
-            FontId::proportional(20.0 * s),
-            white(0.5 * interface),
-        );
+
+        let (mut main_clicked, mut second_clicked) = (false, false);
+        if let Stage::Loading { done, total } = stage {
+            let bar = Rect::from_center_size(pos2(x, y(932.0)), vec2(360.0, 4.0) * s);
+            painter.rect_filled(bar, 0.0, white(0.16));
+            let part = if total > 0 {
+                done as f32 / total as f32
+            } else {
+                0.0
+            };
+            painter.rect_filled(
+                Rect::from_min_size(bar.min, vec2(bar.width() * part, bar.height())),
+                0.0,
+                white(1.0),
+            );
+        } else {
+            let gap = if second.is_some() { 76.0 } else { 0.0 };
+            let rect = Rect::from_center_size(
+                pos2(x - gap * s, y(932.0)),
+                vec2(if main.len() > 7 { 288.0 } else { 244.0 }, 64.0) * s,
+            );
+            let r = button("main", main, enabled, rect);
+            let hover = ctx.animate_bool(r.id, enabled && r.hovered());
+            let strength = if enabled { 1.0 - 0.14 * hover } else { 0.28 };
+            painter.rect_filled(rect, 4.0 * s, white(interface * strength));
+            pixel_text(
+                &painter,
+                font,
+                main,
+                rect.center() - vec2(0.0, 16.0 * s),
+                4.0 * s,
+                false,
+                Color32::from_black_alpha((interface * 250.0) as u8),
+            );
+            main_clicked = r.clicked();
+            if let Some((label, on)) = second {
+                let rect = Rect::from_min_size(
+                    pos2(rect.right() + 16.0 * s, rect.top()),
+                    vec2(136.0, 64.0) * s,
+                );
+                let r = button("second", label, on, rect);
+                painter.rect_filled(
+                    rect,
+                    4.0 * s,
+                    white(interface * if on && r.hovered() { 0.18 } else { 0.1 }),
+                );
+                painter.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    label,
+                    small,
+                    white(interface * if on { 1.0 } else { 0.5 }),
+                );
+                second_clicked = r.clicked();
+            }
+        }
         let mut target = None;
         for (i, pack) in PACKS.iter().enumerate() {
             let c = pos2(x + (i as f32 - 1.5) * 22.0 * s, y(1028.0));
-            if button(pack, pack, Rect::from_center_size(c, vec2(22.0, 40.0) * s)).clicked() {
+            if button(
+                pack,
+                pack,
+                true,
+                Rect::from_center_size(c, vec2(22.0, 40.0) * s),
+            )
+            .clicked()
+            {
                 target = Some(i);
             }
             painter.rect_filled(
@@ -429,8 +767,14 @@ impl eframe::App for App {
                 white(0.8),
             );
         }
-        if play_button.clicked() {
-            self.play();
+        if code_clicked {
+            self.copy_code(&ctx);
+        }
+        if main_clicked {
+            self.main_button(&ctx);
+        }
+        if second_clicked {
+            self.second_button();
         }
         if let Some(i) = target {
             self.go_to(i);
@@ -454,7 +798,22 @@ impl App {
         );
         match action.as_str() {
             "switch" => self.go_to(self.current + 1),
-            "play" => self.play(),
+            "dive" => {
+                self.motion = Motion::Dive {
+                    since: Instant::now(),
+                }
+            }
+            "main" => self.main_button(ctx),
+            // Signs in until there is a code, then copies it.
+            "copy" if matches!(self.last_stage, Stage::Code { .. }) => self.copy_code(ctx),
+            "copy" => {
+                if self.last_stage == Stage::SignedOut {
+                    self.main_button(ctx);
+                }
+                if let Some(shot) = &mut self.shot {
+                    shot.action = action;
+                }
+            }
             _ => {}
         }
         if let Some(Shot { path, .. }) = self.shot.take_if(|_| due) {
@@ -471,5 +830,19 @@ impl App {
                 close.send_viewport_cmd(ViewportCommand::Close);
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Without eframe's clipboard feature, copying the sign-in code silently does nothing.
+    #[test]
+    fn clipboard_support_is_compiled_in() {
+        let manifest = include_str!("../Cargo.toml");
+        assert!(
+            manifest
+                .lines()
+                .any(|l| l.starts_with("eframe") && l.contains("\"clipboard\""))
+        );
     }
 }
