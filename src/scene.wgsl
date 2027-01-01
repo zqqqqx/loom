@@ -3,9 +3,10 @@ struct Scene {
     view_proj: mat4x4<f32>,
     light_vp: array<mat4x4<f32>, 3>,
     eye: vec4<f32>,
-    glows: array<vec4<f32>, 6>, // xyz, power
+    glows: array<vec4<f32>, 12>, // xyz, power
+    glow_colors: array<vec4<f32>, 12>,
 };
-struct Draw { frame: f32, leaving: f32, shadow: f32, pad: f32 };
+struct Draw { frame: f32, leaving: f32, shadow: f32, light: f32, offset: vec4<f32> }; // offset.w: 1 if it has shadows
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var blocks: texture_2d_array<f32>;
 @group(0) @binding(2) var nearest: sampler;
@@ -18,7 +19,7 @@ struct Inst {
     @location(1) far: vec4<f32>,   // xyz, random 0..1
     @location(2) rot: vec4<f32>,   // euler, emission
     @location(3) tint: vec4<f32>,  // rgb, roughness
-    @location(4) bits: vec4<u32>,  // layers and top-only tint, ambient occlusion x2, unused
+    @location(4) bits: vec4<u32>,  // layers and top-only tint, ambient occlusion x2, size
 };
 struct VsOut {
     @builtin(position) @invariant clip: vec4<f32>,
@@ -59,14 +60,14 @@ fn place(i: Inst, corner: vec3<f32>) -> Placed {
     let k = settled(i.home.w, i.far.w); let q = 1. - k;
     let turn = euler(i.rot.xyz * q);
     let centre = rot_z(q * 1.1) * mix(i.home.xyz, i.far.xyz, q);
-    return Placed(centre + turn * ((corner - .5) * min(1., k * 1.6)), turn, k);
+    return Placed(centre + turn * ((corner - .5) * min(1., k * 1.6) * bitcast<f32>(i.bits.w)), turn, k);
 }
 
 @vertex fn vs(@builtin(vertex_index) v: u32, i: Inst) -> VsOut {
     let face = v / 6u; let c = TRI[v % 6u]; let n = face * 4u + c;
     let p = place(i, CORNERS[n]);
     var o: VsOut;
-    o.pos = p.pos; o.clip = scene.view_proj * vec4(p.pos, 1.); o.normal = p.turn * NORMALS[face]; o.uv = UVS[c];
+    o.pos = p.pos; o.clip = scene.view_proj * vec4(p.pos + draw.offset.xyz, 1.); o.normal = p.turn * NORMALS[face]; o.uv = UVS[c];
     o.layer = (i.bits.x >> select(8u, face * 16u, face < 2u)) & 255u;
     let word = select(i.bits.z, i.bits.y, face < 3u);
     o.ao = mix(1., f32((word >> ((n % 12u) * 2u)) & 3u) / 3., smoothstep(.9, 1., p.k));
@@ -98,7 +99,7 @@ fn agx(color: vec3<f32>) -> vec3<f32> {
 }
 @fragment fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let t = textureSample(blocks, nearest, i.uv, i.layer);
-    let albedo = t.rgb * i.tint.rgb; let n = normalize(i.normal); let view = normalize(scene.eye.xyz - i.pos);
+    let albedo = t.rgb * i.tint.rgb; let n = normalize(i.normal); let here = i.pos + draw.offset.xyz; let view = normalize(scene.eye.xyz - here);
     let ao = mix(.12, 1., i.ao); let gloss = 1. - i.tint.w;
     var light = vec3(.05, .055, .065); var shine = vec3(0.);
     for (var l = 0u; l < 4u; l++) {
@@ -106,17 +107,20 @@ fn agx(color: vec3<f32>) -> vec3<f32> {
         let facing = dot(n, dir);
         if facing <= 0. { continue; }
         var e = LIGHTS[l].w / (3.14159 * dot(d, d));
-        if l < 3u { e *= lit(l, i.pos, n); }
+        if l < 3u && draw.offset.w > .5 { e *= lit(l, i.pos, n); }
         light += LIGHT_COLORS[l] * e * facing;
         if gloss > 0. { shine += LIGHT_COLORS[l] * e * pow(max(dot(n, normalize(dir + view)), 0.), 90.); }
     }
-    for (var g = 0u; g < 6u; g++) {
+    light *= draw.light; shine *= draw.light;
+    for (var g = 0u; g < 12u; g++) {
         if scene.glows[g].w <= 0. { continue; }
-        let d = scene.glows[g].xyz - i.pos;
-        light += vec3(1., .58, .22) * scene.glows[g].w / (12.566 * max(dot(d, d), .3)) * max(dot(n, normalize(d)), 0.);
+        let d = scene.glows[g].xyz - here;
+        light += scene.glow_colors[g].rgb * scene.glows[g].w / (12.566 * max(dot(d, d), .3)) * max(dot(n, normalize(d)), 0.);
     }
     let fresnel = pow(1. - max(dot(n, view), 0.), 4.);
-    let c = albedo * light * ao / 3.14159 + gloss * gloss * (shine * .12 + fresnel * vec3(.012, .018, .028)) + albedo * i.emission;
+    if i.emission > 0. { light = min(light, vec3(1.)); } // or bright light would wash out the colour of lava
+    var c = albedo * light * ao / 3.14159 + gloss * gloss * (shine * .12 + fresnel * vec3(.012, .018, .028)) + albedo * i.emission;
+    c *= min(1., draw.light * 3.2); // islands in the back keep their glow, but one that fades out takes it along
     return vec4(agx(c), 1.);
 }
 

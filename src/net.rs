@@ -28,15 +28,10 @@ pub static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
 const WORKERS: usize = 16;
 
 /// Status code and JSON body. An empty or non-JSON body becomes null.
-pub fn read(
-    response: std::result::Result<ureq::http::Response<ureq::Body>, ureq::Error>,
-) -> Result<(u16, Value)> {
+pub fn read(response: std::result::Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<(u16, Value)> {
     let mut response = response.map_err(|e| format!("No connection: {e}"))?;
     let status = response.status().as_u16();
-    Ok((
-        status,
-        response.body_mut().read_json().unwrap_or(Value::Null),
-    ))
+    Ok((status, response.body_mut().read_json().unwrap_or(Value::Null)))
 }
 
 pub fn get_json(url: &str) -> Result<Value> {
@@ -47,17 +42,11 @@ pub fn get_json(url: &str) -> Result<Value> {
 }
 
 pub fn get_text(url: &str) -> Result<String> {
-    let mut response = AGENT
-        .get(url)
-        .call()
-        .map_err(|e| format!("No connection: {e}"))?;
+    let mut response = AGENT.get(url).call().map_err(|e| format!("No connection: {e}"))?;
     if response.status() != 200 {
         return Err(format!("{url} answered with {}", response.status()));
     }
-    response
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| e.to_string())
+    response.body_mut().read_to_string().map_err(|e| e.to_string())
 }
 
 pub struct File {
@@ -69,12 +58,7 @@ pub struct File {
 }
 
 fn fetch(file: &File, done: &AtomicU64) -> Result<()> {
-    let fail = |e: &dyn std::fmt::Display| {
-        format!(
-            "{}: {e}",
-            file.path.file_name().unwrap_or_default().to_string_lossy()
-        )
-    };
+    let fail = |e: &dyn std::fmt::Display| format!("{}: {e}", file.path.file_name().unwrap_or_default().to_string_lossy());
     let response = AGENT.get(&file.url).call().map_err(|e| fail(&e))?;
     if response.status() != 200 {
         return Err(fail(&format!("server answered with {}", response.status())));
@@ -83,12 +67,7 @@ fn fetch(file: &File, done: &AtomicU64) -> Result<()> {
     // Written next to the target and renamed at the end, so an interrupted download never looks finished.
     let part = file.path.with_added_extension("part");
     let mut out = fs::File::create(&part).map_err(|e| fail(&e))?;
-    let (mut reader, mut hash, mut buffer, mut got) = (
-        response.into_body().into_reader(),
-        Sha1::new(),
-        vec![0; 64 * 1024],
-        0,
-    );
+    let (mut reader, mut hash, mut buffer, mut got) = (response.into_body().into_reader(), Sha1::new(), vec![0; 64 * 1024], 0);
     loop {
         let n = match reader.read(&mut buffer) {
             Ok(0) => break,
@@ -119,10 +98,7 @@ pub type Progress<'a> = dyn Fn(u64, u64) -> bool + Sync + 'a;
 /// Downloads what is missing.
 // shortcut: files on disk are trusted by size, hash them too once there is a "repair pack" button
 pub fn download(files: &[File], progress: &Progress) -> Result<()> {
-    let missing: Vec<&File> = files
-        .iter()
-        .filter(|f| !is_complete(&f.path, f.size))
-        .collect();
+    let missing: Vec<&File> = files.iter().filter(|f| !is_complete(&f.path, f.size)).collect();
     let total = missing.iter().map(|f| f.size).sum();
     let (done, next, error) = (AtomicU64::new(0), AtomicUsize::new(0), Mutex::new(None));
     std::thread::scope(|scope| {
@@ -132,8 +108,7 @@ pub fn download(files: &[File], progress: &Progress) -> Result<()> {
                     if error.lock().unwrap().is_some() {
                         return;
                     }
-                    let result =
-                        (0..3).fold(Err(String::new()), |r, _| r.or_else(|_| fetch(file, &done)));
+                    let result = fetch(file, &done).or_else(|_| fetch(file, &done)).or_else(|_| fetch(file, &done));
                     if let Err(e) = result {
                         *error.lock().unwrap() = Some(e);
                     }
@@ -162,11 +137,7 @@ mod tests {
         std::thread::spawn(move || {
             for mut stream in server.incoming().flatten() {
                 let _ = stream.read(&mut [0; 2048]);
-                let _ = write!(
-                    stream,
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    body.len()
-                );
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
                 let _ = stream.write_all(body);
             }
         });
@@ -177,17 +148,8 @@ mod tests {
     fn wrong_checksum_leaves_no_file_behind_and_right_one_does() {
         let dir = std::env::temp_dir().join(format!("loom-test-{}", std::process::id()));
         let path = dir.join("a.jar");
-        let mut file = File {
-            url: serve(b"abc"),
-            path: path.clone(),
-            sha1: "0".repeat(40),
-            size: 3,
-        };
-        assert!(
-            download(std::slice::from_ref(&file), &|_, _| true)
-                .unwrap_err()
-                .contains("checksum")
-        );
+        let mut file = File { url: serve(b"abc"), path: path.clone(), sha1: "0".repeat(40), size: 3 };
+        assert!(download(std::slice::from_ref(&file), &|_, _| true).unwrap_err().contains("checksum"));
         assert!(!path.exists() && !path.with_added_extension("part").exists());
         file.sha1 = "a9993e364706816aba3e25717850c26c9cd0d89d".into();
         download(&[file], &|_, _| true).unwrap();
@@ -199,12 +161,7 @@ mod tests {
     fn a_download_can_be_stopped() {
         let dir = std::env::temp_dir().join(format!("loom-stop-{}", std::process::id()));
         let url = serve(b"abc");
-        let file = |n: u32| File {
-            url: url.clone(),
-            path: dir.join(n.to_string()),
-            sha1: "a9993e364706816aba3e25717850c26c9cd0d89d".into(),
-            size: 3,
-        };
+        let file = |n: u32| File { url: url.clone(), path: dir.join(n.to_string()), sha1: "a9993e364706816aba3e25717850c26c9cd0d89d".into(), size: 3 };
         let files: Vec<File> = (0..200).map(file).collect();
         assert_eq!(download(&files, &|_, _| false).unwrap_err(), "Stopped");
         assert!(fs::read_dir(&dir).unwrap().count() < 200);

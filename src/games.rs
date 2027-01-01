@@ -14,9 +14,7 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM},
-    UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
-    },
+    UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE},
 };
 
 /// A pack that can be started.
@@ -25,7 +23,10 @@ pub struct Pack {
     pub title: String,
     pub folder: String,
     pub version: String,
+    /// Place in the list of islands.
     pub island: usize,
+    /// Gigabytes, 0 for automatic.
+    pub memory: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -54,13 +55,7 @@ pub struct Game {
 }
 
 /// Shared with every instance of a pack.
-const SHARED: [&str; 5] = [
-    "mods",
-    "saves",
-    "resourcepacks",
-    "shaderpacks",
-    "screenshots",
-];
+const SHARED: [&str; 5] = ["mods", "saves", "resourcepacks", "shaderpacks", "screenshots"];
 /// Copied from the pack at every start, so a second instance begins with the same settings.
 const COPIED: [&str; 3] = ["options.txt", "servers.dat", "config"];
 
@@ -70,29 +65,19 @@ fn in_use(dir: &Path) -> bool {
         return false;
     };
     let sharing_violation = 32;
-    fs::OpenOptions::new()
-        .read(true)
-        .share_mode(0)
-        .open(log)
-        .is_err_and(|e| e.raw_os_error() == Some(sharing_violation))
+    fs::OpenOptions::new().read(true).share_mode(0).open(log).is_err_and(|e| e.raw_os_error() == Some(sharing_violation))
 }
 
 /// The pack folder for the first instance, `runs/<pack>-2` and so on for the others.
 pub fn choose_dir(pack: &str, taken: &[PathBuf]) -> (PathBuf, usize) {
     let dir = |n: usize| {
-        if n == 1 {
-            game::pack_dir(pack)
-        } else {
-            game::root().join("runs").join(format!("{pack}-{n}"))
-        }
+        if n == 1 { game::pack_dir(pack) } else { game::root().join("runs").join(format!("{pack}-{n}")) }
     };
-    let n = (1..)
-        .find(|n| !taken.contains(&dir(*n)) && !in_use(&dir(*n)))
-        .expect("endless range");
+    let n = (1..).find(|n| !taken.contains(&dir(*n)) && !in_use(&dir(*n))).expect("endless range");
     (dir(n), n)
 }
 
-fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
+pub fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
     if !from.is_dir() {
         return fs::copy(from, to).map(|_| ());
     }
@@ -115,17 +100,9 @@ pub fn mirror(pack: &Path, dir: &Path) -> Result<()> {
             continue;
         }
         // A junction needs no admin rights, unlike a symbolic link.
-        let made = Command::new("cmd")
-            .args(["/c", "mklink", "/J"])
-            .arg(&link)
-            .arg(&target)
-            .creation_flags(game::CREATE_NO_WINDOW)
-            .output()
-            .map_err(fail)?;
+        let made = Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&link).arg(&target).creation_flags(game::CREATE_NO_WINDOW).output().map_err(fail)?;
         if !made.status.success() {
-            return Err(format!(
-                "Could not share the folder {name} with the second instance"
-            ));
+            return Err(format!("Could not share the folder {name} with the second instance"));
         }
     }
     for name in COPIED {
@@ -180,25 +157,14 @@ mod tests {
         fs::write(pack.join("config/mod/a.json"), "{}").unwrap();
         mirror(&pack, &run).unwrap();
         fs::write(run.join("saves/world.dat"), "w").unwrap();
-        assert_eq!(
-            fs::read_to_string(pack.join("saves/world.dat")).unwrap(),
-            "w"
-        );
+        assert_eq!(fs::read_to_string(pack.join("saves/world.dat")).unwrap(), "w");
         fs::write(run.join("options.txt"), "fov:2").unwrap();
-        assert_eq!(
-            fs::read_to_string(pack.join("options.txt")).unwrap(),
-            "fov:1"
-        );
+        assert_eq!(fs::read_to_string(pack.join("options.txt")).unwrap(), "fov:1");
         mirror(&pack, &run).unwrap();
-        assert_eq!(
-            fs::read_to_string(run.join("options.txt")).unwrap(),
-            "fov:1"
-        );
+        assert_eq!(fs::read_to_string(run.join("options.txt")).unwrap(), "fov:1");
         assert!(run.join("config/mod/a.json").exists());
         // Junctions first, so that deleting the test folder cannot reach through them.
-        SHARED
-            .iter()
-            .for_each(|s| fs::remove_dir(run.join(s)).unwrap());
+        SHARED.iter().for_each(|s| fs::remove_dir(run.join(s)).unwrap());
         fs::remove_dir_all(base).unwrap();
     }
 

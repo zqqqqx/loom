@@ -33,22 +33,14 @@ fn parse(raw: &str, before: Level) -> Line {
         Some((time, source.rsplit('/').next()?, text))
     });
     let Some((time, level, text)) = split else {
-        return Line {
-            time: String::new(),
-            level: before,
-            text: raw.into(),
-        };
+        return Line { time: String::new(), level: before, text: raw.into() };
     };
     let level = match level {
         "WARN" => Level::Warning,
         "ERROR" | "FATAL" => Level::Error,
         _ => Level::Info,
     };
-    Line {
-        time: time.into(),
-        level,
-        text: text.into(),
-    }
+    Line { time: time.into(), level, text: text.into() }
 }
 
 /// Where the player is now, if this line says so. Chat lines start with `[CHAT]`, so nobody can fake a place.
@@ -56,18 +48,8 @@ pub fn place(text: &str) -> Option<String> {
     if let Some(server) = text.strip_prefix("Connecting to ") {
         return Some(server.split(',').next().unwrap_or(server).trim().into());
     }
-    let menu = [
-        "Client disconnected with reason",
-        "Stopping server",
-        "Sound engine started",
-    ];
-    if text.starts_with("Starting integrated") {
-        Some("Singleplayer".into())
-    } else {
-        menu.iter()
-            .any(|m| text.starts_with(m))
-            .then(|| "Main menu".into())
-    }
+    let menu = ["Client disconnected with reason", "Stopping server", "Sound engine started"];
+    if text.starts_with("Starting integrated") { Some("Singleplayer".into()) } else { menu.iter().any(|m| text.starts_with(m)).then(|| "Main menu".into()) }
 }
 
 /// Follows a growing log file.
@@ -120,10 +102,7 @@ pub fn stamp() -> String {
         GetLocalTime(&mut t);
         t
     };
-    format!(
-        "{:04}-{:02}-{:02}_{:02}-{:02}-{:02}",
-        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond
-    )
+    format!("{:04}-{:02}-{:02}_{:02}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
 }
 
 /// An earlier run.
@@ -138,44 +117,20 @@ pub struct Past {
 /// File names are `date_time_pack_number.log`, or `.crashed.log` after a crash.
 fn past(path: PathBuf, today: &str) -> Option<Past> {
     let name = path.file_name()?.to_str()?.strip_suffix(".log")?.to_owned();
-    let (name, crashed) = name
-        .strip_suffix(".crashed")
-        .map_or((name.as_str(), false), |n| (n, true));
+    let (name, crashed) = name.strip_suffix(".crashed").map_or((name.as_str(), false), |n| (n, true));
     let mut parts = name.splitn(3, '_');
     let (date, time, rest) = (parts.next()?, parts.next()?, parts.next()?);
-    let pack = rest
-        .rsplit_once('_')
-        .map_or(rest, |(pack, _)| pack)
-        .to_owned();
-    let day = if today.starts_with(date) {
-        "Today"
-    } else {
-        date
-    };
-    Some(Past {
-        when: format!("{day}, {}", time.get(..5)?.replace('-', ":")),
-        pack,
-        crashed,
-        path,
-    })
+    let pack = rest.rsplit_once('_').map_or(rest, |(pack, _)| pack).to_owned();
+    let day = if today.starts_with(date) { "Today" } else { date };
+    Some(Past { when: format!("{day}, {}", time.get(..5)?.replace('-', ":")), pack, crashed, path })
 }
 
 /// Newest first, without the ones that are still being written.
 pub fn earlier(running: &[PathBuf]) -> Vec<Past> {
     let today = stamp();
-    let mut files: Vec<PathBuf> = fs::read_dir(folder())
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .collect();
+    let mut files: Vec<PathBuf> = fs::read_dir(folder()).into_iter().flatten().flatten().map(|e| e.path()).collect();
     files.sort();
-    files
-        .into_iter()
-        .rev()
-        .filter(|p| !running.contains(p))
-        .filter_map(|p| past(p, &today))
-        .collect()
+    files.into_iter().rev().filter(|p| !running.contains(p)).filter_map(|p| past(p, &today)).collect()
 }
 
 /// Deletes all but the newest logs. Only files with Loom's own naming are touched.
@@ -195,23 +150,9 @@ mod tests {
         fs::write(&path, "[18:41:07] [Render thread/ERROR]: broken\n\tat a.b.c\n[18:41:08] [main/INFO]: fine\nhalf").unwrap();
         let mut tail = Tail::default();
         assert_eq!(tail.read(&path), 3);
-        assert_eq!(
-            tail.lines.iter().map(|l| l.level).collect::<Vec<_>>(),
-            [Level::Error, Level::Error, Level::Info]
-        );
-        assert_eq!(
-            (
-                tail.lines[0].time.as_str(),
-                tail.lines[0].text.as_str(),
-                tail.lines[1].time.as_str()
-            ),
-            ("18:41:07", "broken", "")
-        );
-        fs::OpenOptions::new()
-            .append(true)
-            .open(&path)
-            .and_then(|mut f| std::io::Write::write_all(&mut f, b" done\n"))
-            .unwrap();
+        assert_eq!(tail.lines.iter().map(|l| l.level).collect::<Vec<_>>(), [Level::Error, Level::Error, Level::Info]);
+        assert_eq!((tail.lines[0].time.as_str(), tail.lines[0].text.as_str(), tail.lines[1].time.as_str()), ("18:41:07", "broken", ""));
+        fs::OpenOptions::new().append(true).open(&path).and_then(|mut f| std::io::Write::write_all(&mut f, b" done\n")).unwrap();
         assert_eq!(tail.read(&path), 1);
         assert_eq!(tail.lines[3].text, "half done");
         fs::remove_file(path).unwrap();
@@ -219,38 +160,17 @@ mod tests {
 
     #[test]
     fn places_come_from_the_game_and_not_from_chat() {
-        assert_eq!(
-            place("Connecting to play.example.net, 25565").as_deref(),
-            Some("play.example.net")
-        );
-        assert_eq!(
-            place("Starting integrated minecraft server version 26.3").as_deref(),
-            Some("Singleplayer")
-        );
-        assert_eq!(
-            place("Client disconnected with reason: Quitting").as_deref(),
-            Some("Main menu")
-        );
+        assert_eq!(place("Connecting to play.example.net, 25565").as_deref(), Some("play.example.net"));
+        assert_eq!(place("Starting integrated minecraft server version 26.3").as_deref(), Some("Singleplayer"));
+        assert_eq!(place("Client disconnected with reason: Quitting").as_deref(), Some("Main menu"));
         assert_eq!(place("[CHAT] Connecting to fake.net, 1"), None);
     }
 
     #[test]
     fn file_names_become_readable() {
-        let p = past(
-            "x/2027-01-01_18-41-07_fabric-26.3_2.crashed.log".into(),
-            "2027-01-01_20-00-00",
-        )
-        .unwrap();
-        assert_eq!(
-            (p.pack.as_str(), p.when.as_str(), p.crashed),
-            ("fabric-26.3", "Today, 18:41", true)
-        );
-        assert_eq!(
-            past("x/2026-12-30_08-01-07_pvp_1.log".into(), "2027-01-01")
-                .unwrap()
-                .when,
-            "2026-12-30, 08:01"
-        );
+        let p = past("x/2027-01-01_18-41-07_fabric-26.3_2.crashed.log".into(), "2027-01-01_20-00-00").unwrap();
+        assert_eq!((p.pack.as_str(), p.when.as_str(), p.crashed), ("fabric-26.3", "Today, 18:41", true));
+        assert_eq!(past("x/2026-12-30_08-01-07_pvp_1.log".into(), "2027-01-01").unwrap().when, "2026-12-30, 08:01");
         assert!(past("x/notes.txt".into(), "").is_none());
     }
 }

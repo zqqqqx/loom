@@ -4,7 +4,7 @@ use crate::{
     game,
     games::{self, Game, Pack, Step},
     logs,
-    net::{AGENT, Result},
+    net::AGENT,
 };
 use std::{
     collections::HashMap,
@@ -94,10 +94,7 @@ impl Session {
         (self.0.changed)();
     }
     pub fn tell(&self, text: impl Into<String>, log: Option<PathBuf>) {
-        *lock(&self.0.notice) = Some(Notice {
-            text: text.into(),
-            log,
-        });
+        *lock(&self.0.notice) = Some(Notice { text: text.into(), log });
         self.changed();
     }
     pub fn clear_notice(&self) {
@@ -128,10 +125,7 @@ impl Session {
         std::thread::spawn(move || {
             let cancelled = || s.0.cancel.load(Ordering::Relaxed);
             let show = |code: &str, url: &str| {
-                *lock(&s.0.sign_in) = SignIn::Code {
-                    code: code.into(),
-                    url: url.into(),
-                };
+                *lock(&s.0.sign_in) = SignIn::Code { code: code.into(), url: url.into() };
                 s.changed();
             };
             let result = account::sign_in_with_code(&show, &cancelled);
@@ -166,12 +160,7 @@ impl Session {
                 if a.skin.is_empty() {
                     a.skin = account::find_skin(&a);
                 }
-                if let Some(face) = a
-                    .skin
-                    .starts_with("https://")
-                    .then(|| face(&a.skin))
-                    .flatten()
-                {
+                if let Some(face) = a.skin.starts_with("https://").then(|| face(&a.skin)).flatten() {
                     lock(&s.0.faces).insert(a.uuid.clone(), face);
                     s.changed();
                 }
@@ -186,9 +175,7 @@ impl Session {
         self.changed();
     }
     fn stopping(&self, id: u64) -> bool {
-        lock(&self.0.games)
-            .iter()
-            .any(|g| g.id == id && g.step == Step::Stopping)
+        lock(&self.0.games).iter().any(|g| g.id == id && g.step == Step::Stopping)
     }
 
     /// Starts a pack with an account. Returns the number of the new game.
@@ -228,12 +215,7 @@ impl Session {
             Ok(a) => a,
             Err(e) => {
                 if e == account::SIGN_IN_AGAIN {
-                    self.edit_accounts(|all| {
-                        all.list
-                            .iter_mut()
-                            .filter(|a| a.uuid == account.uuid)
-                            .for_each(Account::expire)
-                    });
+                    self.edit_accounts(|all| all.list.iter_mut().filter(|a| a.uuid == account.uuid).for_each(Account::expire));
                 }
                 return Err(plain(e));
             }
@@ -269,10 +251,8 @@ impl Session {
             games::mirror(&game::pack_dir(&pack.folder), &dir).map_err(plain)?;
         }
         let log = games::new_log(&pack.folder, number).map_err(plain)?;
-        fs::create_dir_all(&dir)
-            .and_then(|()| fs::write(dir.join("loom-run.txt"), log.to_string_lossy().as_bytes()))
-            .map_err(|e| plain(format!("Could not write to the pack folder: {e}")))?;
-        let mut child = game::start(&ready, &account, &dir, &log).map_err(plain)?;
+        fs::create_dir_all(&dir).and_then(|()| fs::write(dir.join("loom-run.txt"), log.to_string_lossy().as_bytes())).map_err(|e| plain(format!("Could not write to the pack folder: {e}")))?;
+        let mut child = game::start(&ready, &account, &dir, &log, pack.memory).map_err(plain)?;
         let mut tail = Arc::default();
         self.update(id, |g| {
             g.log = log.clone();
@@ -287,17 +267,10 @@ impl Session {
                 let mut tail = lock(&tail);
                 let added = tail.read(&log);
                 let start = tail.lines.len().saturating_sub(added);
-                (added > 0).then(|| {
-                    tail.lines[start..]
-                        .iter()
-                        .rev()
-                        .find_map(|l| logs::place(&l.text))
-                })
+                (added > 0).then(|| tail.lines[start..].iter().rev().find_map(|l| logs::place(&l.text)))
             };
             if let Some(place) = place {
-                self.update(id, |g| {
-                    g.place = place.unwrap_or_else(|| std::mem::take(&mut g.place))
-                });
+                self.update(id, |g| g.place = place.unwrap_or_else(|| std::mem::take(&mut g.place)));
             }
             if let Some(status) = status {
                 break status;
@@ -308,15 +281,8 @@ impl Session {
             return Ok(());
         }
         let crashed = log.with_extension("crashed.log");
-        let log = if fs::rename(&log, &crashed).is_ok() {
-            crashed
-        } else {
-            log
-        };
-        Err(Notice {
-            text: format!("{} closed unexpectedly", pack.title),
-            log: Some(log),
-        })
+        let log = if fs::rename(&log, &crashed).is_ok() { crashed } else { log };
+        Err(Notice { text: format!("{} closed unexpectedly", pack.title), log: Some(log) })
     }
 
     /// Closes the game like its own X button. A second call ends it by force.
@@ -328,9 +294,7 @@ impl Session {
         self.update(id, |g| g.step = Step::Stopping);
         let Some(pid) = game.pid else { return };
         if again || !games::close_windows(pid) {
-            let _ = std::process::Command::new("taskkill")
-                .args(["/F", "/PID", &pid.to_string()])
-                .output();
+            let _ = std::process::Command::new("taskkill").args(["/F", "/PID", &pid.to_string()]).output();
         }
     }
 }
@@ -347,33 +311,9 @@ fn cut_face(skin: &image::RgbaImage) -> Option<Face> {
     let pixel = |i: u32| {
         let (x, y) = (8 + i % 8, 8 + i / 8);
         let hat = skin.get_pixel(x + 32, y).0;
-        if hat[3] > 127 {
-            hat
-        } else {
-            skin.get_pixel(x, y).0
-        }
+        if hat[3] > 127 { hat } else { skin.get_pixel(x, y).0 }
     };
-    Some(
-        (0..64)
-            .map(pixel)
-            .map(|[r, g, b, _]| [r, g, b, 255])
-            .collect(),
-    )
-}
-
-/// The account a pack should use, kept in the pack folder.
-pub fn pack_account(folder: &str) -> Option<String> {
-    let text = fs::read_to_string(game::pack_dir(folder).join("pack.json")).ok()?;
-    serde_json::from_str::<serde_json::Value>(&text).ok()?["account"]
-        .as_str()
-        .map(str::to_owned)
-}
-pub fn set_pack_account(folder: &str, uuid: &str) -> Result<()> {
-    let dir = game::pack_dir(folder);
-    let text = serde_json::json!({ "account": uuid }).to_string();
-    fs::create_dir_all(&dir)
-        .and_then(|()| fs::write(dir.join("pack.json"), text))
-        .map_err(|e| format!("Could not save the pack: {e}"))
+    Some((0..64).map(pixel).map(|[r, g, b, _]| [r, g, b, 255]).collect())
 }
 
 #[cfg(test)]
@@ -387,10 +327,7 @@ mod tests {
         skin.put_pixel(9, 8, image::Rgba([1, 2, 3, 255]));
         skin.put_pixel(41, 8, image::Rgba([9, 9, 9, 255]));
         let face = cut_face(&skin).unwrap();
-        assert_eq!(
-            (face.len(), face[0], face[1]),
-            (64, [1, 2, 3, 255], [9, 9, 9, 255])
-        );
+        assert_eq!((face.len(), face[0], face[1]), (64, [1, 2, 3, 255], [9, 9, 9, 255]));
         assert!(cut_face(&image::RgbaImage::new(16, 16)).is_none());
     }
 }
