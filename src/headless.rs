@@ -1,7 +1,6 @@
 //! Developer tools without a window: `--shot file.png frame dive` and `--bench`.
 use crate::scene::{self, SWITCH, View};
 use eframe::wgpu;
-use glam::Vec2;
 use std::time::Instant;
 
 fn wait(device: &wgpu::Device) {
@@ -34,11 +33,10 @@ pub fn shot(path: &str, frame: f32, dive: f32) {
     let (mut scene, _) = scene::load(&device, &queue, wgpu::TextureFormat::Rgba8Unorm);
     let size = [1280u32, 720];
     let view = View {
-        current: 1,
         leaving: Some(0),
         frame,
         dive,
-        sway: Vec2::ZERO,
+        ..View::still(1)
     };
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.render(&device, &queue, &mut encoder, size, &view);
@@ -111,18 +109,13 @@ pub fn bench() {
             );
         };
         run("switch", &|t| View {
-            current: 1,
             leaving: Some(0),
             frame: SWITCH.start + t * (SWITCH.end - SWITCH.start),
-            dive: 0.0,
-            sway: Vec2::ZERO,
+            ..View::still(1)
         });
         run("dive", &|t| View {
-            current: 1,
-            leaving: None,
-            frame: scene::SETTLED,
             dive: t,
-            sway: Vec2::ZERO,
+            ..View::still(1)
         });
     }
 }

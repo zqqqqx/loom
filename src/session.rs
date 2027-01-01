@@ -1,147 +1,379 @@
-//! Signing in, loading and playing, each on its own thread. The window only looks at `Stage`.
-use crate::{account, account::Account, game, net::Result};
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+//! Accounts and running games. Work happens on threads, the window only looks at the current state.
+use crate::{
+    account::{self, Account, Accounts},
+    game,
+    games::{self, Game, Pack, Step},
+    logs,
+    net::{AGENT, Result},
+};
+use std::{
+    collections::HashMap,
+    fs,
+    path::PathBuf,
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum Stage {
-    SignedOut,
+pub enum SignIn {
+    Idle,
+    Contacting,
     /// Waiting for the player to enter this code on Microsoft's page.
     Code {
         code: String,
         url: String,
     },
-    Busy(&'static str),
-    Ready,
-    Loading {
-        done: u64,
-        total: u64,
-    },
-    Running,
-    /// Message, and whether the game log helps.
-    Failed(String, bool),
 }
 
+/// A problem shown until the next action, with the log if that helps.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Notice {
+    pub text: String,
+    pub log: Option<PathBuf>,
+}
+
+/// 8x8 pixels of a player's face.
+pub type Face = Vec<[u8; 4]>;
+
 struct Shared {
-    stage: Mutex<Stage>,
-    account: Mutex<Option<Account>>,
+    accounts: Mutex<Accounts>,
+    sign_in: Mutex<SignIn>,
+    games: Mutex<Vec<Game>>,
+    notice: Mutex<Option<Notice>>,
+    faces: Mutex<HashMap<String, Face>>,
     cancel: AtomicBool,
-    /// Called after every change, and with `true` when the window should come back.
-    notify: Box<dyn Fn(bool) + Send + Sync>,
+    next: AtomicU64,
+    /// Two starts must not download the same files at the same time.
+    prepare: Mutex<()>,
+    changed: Box<dyn Fn() + Send + Sync>,
 }
 
 #[derive(Clone)]
 pub struct Session(Arc<Shared>);
 
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 impl Session {
-    pub fn new(notify: impl Fn(bool) + Send + Sync + 'static) -> Self {
-        let account = account::load();
-        let stage = if account.is_some() {
-            Stage::Ready
-        } else {
-            Stage::SignedOut
-        };
-        Self(Arc::new(Shared {
-            stage: Mutex::new(stage),
-            account: Mutex::new(account),
+    pub fn new(changed: impl Fn() + Send + Sync + 'static) -> Self {
+        let session = Self(Arc::new(Shared {
+            accounts: Mutex::new(Accounts::load()),
+            sign_in: Mutex::new(SignIn::Idle),
+            games: Mutex::default(),
+            notice: Mutex::default(),
+            faces: Mutex::default(),
             cancel: AtomicBool::new(false),
-            notify: Box::new(notify),
-        }))
+            next: AtomicU64::new(1),
+            prepare: Mutex::new(()),
+            changed: Box::new(changed),
+        }));
+        session.load_faces();
+        session
     }
 
-    pub fn stage(&self) -> Stage {
-        self.0.stage.lock().unwrap().clone()
+    pub fn accounts(&self) -> Accounts {
+        lock(&self.0.accounts).clone()
     }
-    pub fn name(&self) -> Option<String> {
-        self.0
-            .account
-            .lock()
-            .unwrap()
-            .as_ref()
-            .map(|a| a.name.clone())
+    pub fn sign_in_state(&self) -> SignIn {
+        lock(&self.0.sign_in).clone()
     }
-    fn set(&self, stage: Stage) {
-        let back = *self.0.stage.lock().unwrap() == Stage::Running;
-        *self.0.stage.lock().unwrap() = stage;
-        (self.0.notify)(back);
+    pub fn games(&self) -> Vec<Game> {
+        lock(&self.0.games).clone()
     }
-
-    /// Runs `work` in the background. An error becomes the message in the window.
-    fn run(&self, first: Stage, work: impl FnOnce(&Self) -> Result<()> + Send + 'static) {
-        self.set(first);
-        let session = self.clone();
-        std::thread::spawn(move || {
-            if let Err(e) = work(&session) {
-                session.set(Stage::Failed(e, false));
-            }
+    pub fn notice(&self) -> Option<Notice> {
+        lock(&self.0.notice).clone()
+    }
+    pub fn face(&self, uuid: &str) -> Option<Face> {
+        lock(&self.0.faces).get(uuid).cloned()
+    }
+    fn changed(&self) {
+        (self.0.changed)();
+    }
+    pub fn tell(&self, text: impl Into<String>, log: Option<PathBuf>) {
+        *lock(&self.0.notice) = Some(Notice {
+            text: text.into(),
+            log,
         });
+        self.changed();
+    }
+    pub fn clear_notice(&self) {
+        *lock(&self.0.notice) = None;
+    }
+
+    fn edit_accounts(&self, edit: impl FnOnce(&mut Accounts)) {
+        let result = {
+            let mut all = lock(&self.0.accounts);
+            edit(&mut all);
+            all.save()
+        };
+        if let Err(e) = result {
+            self.tell(e, None);
+        }
+        self.changed();
     }
 
     pub fn sign_in(&self) {
+        if *lock(&self.0.sign_in) != SignIn::Idle {
+            return;
+        }
         self.0.cancel.store(false, Ordering::Relaxed);
-        self.run(Stage::Busy("Contacting Microsoft"), |s| {
+        self.clear_notice();
+        *lock(&self.0.sign_in) = SignIn::Contacting;
+        self.changed();
+        let s = self.clone();
+        std::thread::spawn(move || {
+            let cancelled = || s.0.cancel.load(Ordering::Relaxed);
             let show = |code: &str, url: &str| {
-                s.set(Stage::Code {
+                *lock(&s.0.sign_in) = SignIn::Code {
                     code: code.into(),
                     url: url.into(),
-                })
+                };
+                s.changed();
             };
-            let result = account::sign_in_with_code(&show, &|| s.0.cancel.load(Ordering::Relaxed));
-            if s.0.cancel.load(Ordering::Relaxed) {
-                s.set(Stage::SignedOut);
-                return Ok(());
+            let result = account::sign_in_with_code(&show, &cancelled);
+            *lock(&s.0.sign_in) = SignIn::Idle;
+            match result {
+                Ok(account) => {
+                    s.edit_accounts(|all| all.put(account));
+                    s.load_faces();
+                }
+                Err(_) if cancelled() => s.changed(),
+                Err(e) => s.tell(e, None),
             }
-            *s.0.account.lock().unwrap() = Some(result?);
-            s.set(Stage::Ready);
-            Ok(())
         });
     }
-    pub fn cancel(&self) {
+    pub fn cancel_sign_in(&self) {
         self.0.cancel.store(true, Ordering::Relaxed);
     }
-    pub fn sign_out(&self) {
-        account::sign_out();
-        *self.0.account.lock().unwrap() = None;
-        self.set(Stage::SignedOut);
+    pub fn sign_out(&self, uuid: &str) {
+        self.edit_accounts(|all| all.remove(uuid));
+    }
+    pub fn set_default(&self, uuid: &str) {
+        self.edit_accounts(|all| all.default = uuid.into());
     }
 
-    pub fn play(&self, version: &'static str, pack: &'static str) {
-        let Some(account) = self.0.account.lock().unwrap().clone() else {
-            return self.sign_in();
-        };
-        self.run(Stage::Busy("Checking files"), move |s| {
-            let account = match account::fresh(account) {
-                Ok(account) => account,
-                Err(e) => {
-                    // An expired sign-in was deleted, then the next try starts with signing in.
-                    *s.0.account.lock().unwrap() = account::load();
-                    return Err(e);
+    fn load_faces(&self) {
+        let s = self.clone();
+        std::thread::spawn(move || {
+            for mut a in s.accounts().list {
+                if s.face(&a.uuid).is_some() {
+                    continue;
                 }
-            };
-            *s.0.account.lock().unwrap() = Some(account.clone());
-            let ready = game::prepare(version, &|done, total| {
-                s.set(Stage::Loading { done, total })
-            })?;
-            s.set(Stage::Busy("Starting"));
-            let mut child = game::start(&ready, &account, pack)?;
-            s.set(Stage::Running);
-            let status = child.wait().map_err(|e| e.to_string())?;
-            s.set(if status.success() {
-                Stage::Ready
-            } else {
-                Stage::Failed(
-                    format!(
-                        "Minecraft closed unexpectedly (code {})",
-                        status.code().unwrap_or(-1)
-                    ),
-                    true,
-                )
-            });
-            Ok(())
+                if a.skin.is_empty() {
+                    a.skin = account::find_skin(&a);
+                }
+                if let Some(face) = a
+                    .skin
+                    .starts_with("https://")
+                    .then(|| face(&a.skin))
+                    .flatten()
+                {
+                    lock(&s.0.faces).insert(a.uuid.clone(), face);
+                    s.changed();
+                }
+            }
         });
     }
+
+    fn update(&self, id: u64, edit: impl FnOnce(&mut Game)) {
+        if let Some(g) = lock(&self.0.games).iter_mut().find(|g| g.id == id) {
+            edit(g);
+        }
+        self.changed();
+    }
+    fn stopping(&self, id: u64) -> bool {
+        lock(&self.0.games)
+            .iter()
+            .any(|g| g.id == id && g.step == Step::Stopping)
+    }
+
+    /// Starts a pack with an account. Returns the number of the new game.
+    pub fn play(&self, pack: &Pack, account: &Account) -> u64 {
+        self.clear_notice();
+        let id = self.0.next.fetch_add(1, Ordering::Relaxed);
+        lock(&self.0.games).push(Game {
+            id,
+            pack: pack.clone(),
+            player: account.name.clone(),
+            uuid: account.uuid.clone(),
+            since: Instant::now(),
+            step: Step::Checking,
+            place: "Starting".into(),
+            log: PathBuf::new(),
+            tail: Arc::default(),
+            dir: None,
+            pid: None,
+        });
+        self.changed();
+        let (s, pack, account) = (self.clone(), pack.clone(), account.clone());
+        std::thread::spawn(move || {
+            let result = s.run(id, &pack, &account);
+            let stopped = s.stopping(id);
+            lock(&s.0.games).retain(|g| g.id != id);
+            match result {
+                Err(notice) if !stopped => s.tell(notice.text, notice.log),
+                _ => s.changed(),
+            }
+        });
+        id
+    }
+
+    fn run(&self, id: u64, pack: &Pack, account: &Account) -> std::result::Result<(), Notice> {
+        let plain = |text: String| Notice { text, log: None };
+        let account = match account::fresh(account) {
+            Ok(a) => a,
+            Err(e) => {
+                if e == account::SIGN_IN_AGAIN {
+                    self.edit_accounts(|all| {
+                        all.list
+                            .iter_mut()
+                            .filter(|a| a.uuid == account.uuid)
+                            .for_each(Account::expire)
+                    });
+                }
+                return Err(plain(e));
+            }
+        };
+        self.edit_accounts(|all| all.put(account.clone()));
+        let ready = {
+            let _one_at_a_time = lock(&self.0.prepare);
+            let progress = |done, total| {
+                if self.stopping(id) {
+                    return false;
+                }
+                self.update(id, |g| g.step = Step::Loading { done, total });
+                true
+            };
+            game::prepare(&pack.version, &progress).map_err(plain)?
+        };
+        if self.stopping(id) {
+            return Ok(());
+        }
+        // The folder is taken in the same step, so two starts cannot get the same one.
+        let (dir, number) = {
+            let mut games = lock(&self.0.games);
+            let taken: Vec<PathBuf> = games.iter().filter_map(|g| g.dir.clone()).collect();
+            let (dir, number) = games::choose_dir(&pack.folder, &taken);
+            games.iter_mut().filter(|g| g.id == id).for_each(|g| {
+                g.dir = Some(dir.clone());
+                g.step = Step::Starting;
+            });
+            (dir, number)
+        };
+        self.changed();
+        if number > 1 {
+            games::mirror(&game::pack_dir(&pack.folder), &dir).map_err(plain)?;
+        }
+        let log = games::new_log(&pack.folder, number).map_err(plain)?;
+        fs::create_dir_all(&dir)
+            .and_then(|()| fs::write(dir.join("loom-run.txt"), log.to_string_lossy().as_bytes()))
+            .map_err(|e| plain(format!("Could not write to the pack folder: {e}")))?;
+        let mut child = game::start(&ready, &account, &dir, &log).map_err(plain)?;
+        let mut tail = Arc::default();
+        self.update(id, |g| {
+            g.log = log.clone();
+            g.pid = Some(child.id());
+            g.step = Step::Running;
+            tail = g.tail.clone();
+        });
+        logs::tidy(&self.games().into_iter().map(|g| g.log).collect::<Vec<_>>());
+        let status = loop {
+            let status = child.try_wait().map_err(|e| plain(e.to_string()))?;
+            let place = {
+                let mut tail = lock(&tail);
+                let added = tail.read(&log);
+                let start = tail.lines.len().saturating_sub(added);
+                (added > 0).then(|| {
+                    tail.lines[start..]
+                        .iter()
+                        .rev()
+                        .find_map(|l| logs::place(&l.text))
+                })
+            };
+            if let Some(place) = place {
+                self.update(id, |g| {
+                    g.place = place.unwrap_or_else(|| std::mem::take(&mut g.place))
+                });
+            }
+            if let Some(status) = status {
+                break status;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        };
+        if status.success() || self.stopping(id) {
+            return Ok(());
+        }
+        let crashed = log.with_extension("crashed.log");
+        let log = if fs::rename(&log, &crashed).is_ok() {
+            crashed
+        } else {
+            log
+        };
+        Err(Notice {
+            text: format!("{} closed unexpectedly", pack.title),
+            log: Some(log),
+        })
+    }
+
+    /// Closes the game like its own X button. A second call ends it by force.
+    pub fn stop(&self, id: u64) {
+        let Some(game) = self.games().into_iter().find(|g| g.id == id) else {
+            return;
+        };
+        let again = game.step == Step::Stopping;
+        self.update(id, |g| g.step = Step::Stopping);
+        let Some(pid) = game.pid else { return };
+        if again || !games::close_windows(pid) {
+            let _ = std::process::Command::new("taskkill")
+                .args(["/F", "/PID", &pid.to_string()])
+                .output();
+        }
+    }
+}
+
+/// Cuts the face with its hat layer out of a skin.
+fn face(url: &str) -> Option<Face> {
+    let bytes = AGENT.get(url).call().ok()?.body_mut().read_to_vec().ok()?;
+    cut_face(&image::load_from_memory(&bytes).ok()?.to_rgba8())
+}
+fn cut_face(skin: &image::RgbaImage) -> Option<Face> {
+    if skin.width() != 64 || skin.height() < 32 {
+        return None;
+    }
+    let pixel = |i: u32| {
+        let (x, y) = (8 + i % 8, 8 + i / 8);
+        let hat = skin.get_pixel(x + 32, y).0;
+        if hat[3] > 127 {
+            hat
+        } else {
+            skin.get_pixel(x, y).0
+        }
+    };
+    Some(
+        (0..64)
+            .map(pixel)
+            .map(|[r, g, b, _]| [r, g, b, 255])
+            .collect(),
+    )
+}
+
+/// The account a pack should use, kept in the pack folder.
+pub fn pack_account(folder: &str) -> Option<String> {
+    let text = fs::read_to_string(game::pack_dir(folder).join("pack.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&text).ok()?["account"]
+        .as_str()
+        .map(str::to_owned)
+}
+pub fn set_pack_account(folder: &str, uuid: &str) -> Result<()> {
+    let dir = game::pack_dir(folder);
+    let text = serde_json::json!({ "account": uuid }).to_string();
+    fs::create_dir_all(&dir)
+        .and_then(|()| fs::write(dir.join("pack.json"), text))
+        .map_err(|e| format!("Could not save the pack: {e}"))
 }
 
 #[cfg(test)]
@@ -149,20 +381,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn errors_reach_the_window_and_it_returns_after_the_game() {
-        let calls = Arc::new(Mutex::new(Vec::new()));
-        let seen = calls.clone();
-        let s = Session(Arc::new(Shared {
-            stage: Mutex::new(Stage::Ready),
-            account: Mutex::new(None),
-            cancel: AtomicBool::new(false),
-            notify: Box::new(move |back| seen.lock().unwrap().push(back)),
-        }));
-        s.run(Stage::Running, |_| Err("broken".into()));
-        while !matches!(s.stage(), Stage::Failed(..)) || calls.lock().unwrap().len() < 2 {
-            std::thread::yield_now();
-        }
-        assert_eq!(s.stage(), Stage::Failed("broken".into(), false));
-        assert_eq!(*calls.lock().unwrap(), [false, true]);
+    fn faces_show_the_hat_where_there_is_one() {
+        let mut skin = image::RgbaImage::new(64, 64);
+        skin.put_pixel(8, 8, image::Rgba([1, 2, 3, 255]));
+        skin.put_pixel(9, 8, image::Rgba([1, 2, 3, 255]));
+        skin.put_pixel(41, 8, image::Rgba([9, 9, 9, 255]));
+        let face = cut_face(&skin).unwrap();
+        assert_eq!(
+            (face.len(), face[0], face[1]),
+            (64, [1, 2, 3, 255], [9, 9, 9, 255])
+        );
+        assert!(cut_face(&image::RgbaImage::new(16, 16)).is_none());
     }
 }

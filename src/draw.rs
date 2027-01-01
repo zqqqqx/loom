@@ -1,0 +1,271 @@
+//! Drawing helpers. All positions are in the units of the 1080 pixel high design and scale with the window.
+use eframe::egui::{
+    self, Align2, Color32, CursorIcon, FontFamily, FontId, Pos2, Rect, Response, Sense, Stroke,
+    TextureId, Vec2, pos2, vec2,
+};
+
+pub const WARNING: Color32 = Color32::from_rgb(255, 212, 121);
+pub const ERROR: Color32 = Color32::from_rgb(255, 157, 157);
+
+pub fn white(alpha: f32) -> Color32 {
+    Color32::from_white_alpha((alpha.clamp(0.0, 1.0) * 255.0) as u8)
+}
+pub fn black(alpha: f32) -> Color32 {
+    Color32::from_black_alpha((alpha.clamp(0.0, 1.0) * 255.0) as u8)
+}
+pub fn bold() -> FontFamily {
+    FontFamily::Name("bold".into())
+}
+
+pub struct Draw<'a> {
+    pub ui: &'a egui::Ui,
+    pub painter: egui::Painter,
+    pub origin: Pos2,
+    /// Window pixels per design unit.
+    pub s: f32,
+    /// Width of the window in design units.
+    pub w: f32,
+    pub font: Option<&'a Vec<bool>>,
+    /// Opacity of everything drawn.
+    pub alpha: f32,
+}
+
+impl Draw<'_> {
+    pub fn at(&self, x: f32, y: f32) -> Pos2 {
+        self.origin + vec2(x, y) * self.s
+    }
+    pub fn rect(&self, x: f32, y: f32, w: f32, h: f32) -> Rect {
+        Rect::from_min_size(self.at(x, y), vec2(w, h) * self.s)
+    }
+    pub fn white(&self, alpha: f32) -> Color32 {
+        white(alpha * self.alpha)
+    }
+    fn tint(&self, color: Color32) -> Color32 {
+        color.gamma_multiply(self.alpha)
+    }
+    pub fn fill(&self, rect: Rect, alpha: f32) {
+        self.painter
+            .rect_filled(rect, 4.0 * self.s, self.white(alpha));
+    }
+    pub fn line(&self, x: f32, y: f32, w: f32) {
+        self.painter
+            .rect_filled(self.rect(x, y, w, 1.0), 0.0, self.white(0.1));
+    }
+    pub fn text(&self, x: f32, y: f32, align: Align2, size: f32, text: &str, alpha: f32) -> Rect {
+        self.painter.text(
+            self.at(x, y),
+            align,
+            text,
+            FontId::proportional(size * self.s),
+            self.white(alpha),
+        )
+    }
+    pub fn strong(&self, x: f32, y: f32, text: &str) -> Rect {
+        self.painter.text(
+            self.at(x, y),
+            Align2::LEFT_CENTER,
+            text,
+            FontId::new(20.0 * self.s, bold()),
+            self.white(1.0),
+        )
+    }
+    pub fn text_width(&self, size: f32, text: &str) -> f32 {
+        self.painter
+            .layout_no_wrap(
+                text.into(),
+                FontId::proportional(size * self.s),
+                Color32::WHITE,
+            )
+            .size()
+            .x
+            / self.s
+    }
+
+    /// Text in the game's bitmap font. `x` is the left edge, or the middle if `centred`.
+    pub fn pixel(&self, text: &str, x: f32, y: f32, px: f32, centred: bool, color: Color32) {
+        let (pos, color) = (self.at(x, y), self.tint(color));
+        let Some(font) = self.font else {
+            let align = if centred {
+                Align2::CENTER_TOP
+            } else {
+                Align2::LEFT_TOP
+            };
+            self.painter.text(
+                pos,
+                align,
+                text,
+                FontId::monospace(px * 8.0 * self.s),
+                color,
+            );
+            return;
+        };
+        let scale = self.painter.ctx().pixels_per_point();
+        let px = (px * self.s * scale).round().max(1.0) / scale;
+        let (mut width, mut dots) = (0, Vec::new());
+        for c in text.bytes().filter(u8::is_ascii) {
+            let (cx, cy) = (usize::from(c % 16) * 8, usize::from(c / 16) * 8);
+            let glyph: Vec<(usize, usize)> = (0..64)
+                .map(|i| (i % 8, i / 8))
+                .filter(|(i, j)| font[(cy + j) * 128 + cx + i])
+                .collect();
+            width += match glyph.iter().map(|g| g.0).max() {
+                Some(w) => {
+                    dots.extend(glyph.iter().map(|(i, j)| (width + i, *j)));
+                    w + 2
+                }
+                None => 4,
+            };
+        }
+        let left = if centred {
+            pos.x - width.saturating_sub(1) as f32 * px / 2.0
+        } else {
+            pos.x
+        };
+        let origin = pos2(
+            (left * scale).round() / scale,
+            (pos.y * scale).round() / scale,
+        );
+        let mut mesh = egui::Mesh::default();
+        for (i, j) in dots {
+            mesh.add_colored_rect(
+                Rect::from_min_size(origin + vec2(i as f32, j as f32) * px, Vec2::splat(px)),
+                color,
+            );
+        }
+        self.painter.add(mesh);
+    }
+
+    pub fn button(
+        &self,
+        id: impl std::hash::Hash + std::fmt::Debug,
+        label: &str,
+        rect: Rect,
+        enabled: bool,
+    ) -> Response {
+        let sense = if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let r = self.ui.interact(rect, self.ui.scope_id().with(id), sense);
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
+        if enabled {
+            r.on_hover_cursor(CursorIcon::PointingHand)
+        } else {
+            r
+        }
+    }
+    /// The white main button with a pixel font label.
+    pub fn primary(&self, label: &str, rect: Rect, enabled: bool) -> bool {
+        let r = self.button(("main", label), label, rect, enabled);
+        let hover = self
+            .painter
+            .ctx()
+            .animate_bool(r.id, enabled && r.hovered());
+        self.fill(rect, if enabled { 1.0 - 0.14 * hover } else { 0.28 });
+        let (x, y) = (
+            (rect.center().x - self.origin.x) / self.s,
+            (rect.center().y - self.origin.y) / self.s,
+        );
+        self.pixel(label, x, y - 16.0, 4.0, true, Color32::from_rgb(8, 8, 10));
+        r.clicked()
+    }
+    /// A quiet button. The label is centred unless `rect` already shows something.
+    pub fn secondary(
+        &self,
+        id: impl std::hash::Hash + std::fmt::Debug,
+        label: &str,
+        rect: Rect,
+        enabled: bool,
+    ) -> Response {
+        let r = self.button(id, label, rect, enabled);
+        self.fill(rect, if enabled && r.hovered() { 0.18 } else { 0.1 });
+        let color = self.white(if enabled { 1.0 } else { 0.5 });
+        self.painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            label,
+            FontId::proportional(20.0 * self.s),
+            color,
+        );
+        r
+    }
+    /// A small button that is as wide as its text, with its right edge at `right`. Returns its left edge too.
+    pub fn chip(&self, label: &str, right: f32, y: f32) -> (bool, f32) {
+        let w = self.text_width(20.0, label) + 28.0;
+        (
+            self.secondary(
+                ("chip", label, right as i32, y as i32),
+                label,
+                self.rect(right - w, y, w, 40.0),
+                true,
+            )
+            .clicked(),
+            right - w,
+        )
+    }
+
+    pub fn image(&self, texture: TextureId, rect: Rect) {
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        self.painter.image(texture, rect, uv, self.white(1.0));
+    }
+    /// A player's face, or the first letter as long as there is none.
+    pub fn face(&self, texture: Option<TextureId>, name: &str, x: f32, y: f32, size: f32) {
+        let rect = self.rect(x, y, size, size);
+        if let Some(t) = texture {
+            self.image(t, rect);
+            return;
+        }
+        self.painter
+            .rect_filled(rect, 2.0 * self.s, self.white(0.16));
+        let first: String = name.chars().take(1).collect();
+        self.painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            first,
+            FontId::proportional(size * 0.55 * self.s),
+            self.white(1.0),
+        );
+    }
+
+    pub fn strokes(&self, points: &[(f32, f32)], alpha: f32) {
+        let stroke = Stroke::new(1.8 * self.s, self.white(alpha));
+        let points: Vec<Pos2> = points.iter().map(|(x, y)| self.at(*x, *y)).collect();
+        self.painter.add(egui::Shape::line(points, stroke));
+    }
+    /// A block with a number, for running games.
+    pub fn block(&self, x: f32, y: f32, count: usize) {
+        let face = |points: [(f32, f32); 4], alpha| {
+            let points = points.iter().map(|(a, b)| self.at(x + a, y + b)).collect();
+            self.painter.add(egui::Shape::convex_polygon(
+                points,
+                self.white(alpha),
+                Stroke::NONE,
+            ));
+        };
+        face([(22.0, 3.0), (39.0, 12.5), (22.0, 22.0), (5.0, 12.5)], 1.0);
+        face([(5.0, 12.5), (22.0, 22.0), (22.0, 41.0), (5.0, 31.5)], 0.55);
+        face(
+            [(39.0, 12.5), (39.0, 31.5), (22.0, 41.0), (22.0, 22.0)],
+            0.28,
+        );
+        self.painter.rect_filled(
+            self.rect(x + 27.0, y + 18.0, 33.0, 33.0),
+            5.0 * self.s,
+            self.tint(Color32::from_rgb(8, 9, 11)),
+        );
+        self.painter.rect_filled(
+            self.rect(x + 31.0, y + 22.0, 25.0, 25.0),
+            4.0 * self.s,
+            self.white(1.0),
+        );
+        self.pixel(
+            &count.min(99).to_string(),
+            x + 43.5,
+            y + 27.0,
+            2.0,
+            true,
+            Color32::from_rgb(8, 8, 10),
+        );
+    }
+}

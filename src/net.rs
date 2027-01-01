@@ -113,9 +113,12 @@ fn fetch(file: &File, done: &AtomicU64) -> Result<()> {
     fs::rename(&part, &file.path).map_err(|e| fail(&e))
 }
 
-/// Downloads what is missing. `progress` gets finished and total bytes, called from several threads.
+/// Gets finished and total bytes, called from several threads. Returning false stops the download.
+pub type Progress<'a> = dyn Fn(u64, u64) -> bool + Sync + 'a;
+
+/// Downloads what is missing.
 // shortcut: files on disk are trusted by size, hash them too once there is a "repair pack" button
-pub fn download(files: &[File], progress: &(dyn Fn(u64, u64) + Sync)) -> Result<()> {
+pub fn download(files: &[File], progress: &Progress) -> Result<()> {
     let missing: Vec<&File> = files
         .iter()
         .filter(|f| !is_complete(&f.path, f.size))
@@ -134,7 +137,9 @@ pub fn download(files: &[File], progress: &(dyn Fn(u64, u64) + Sync)) -> Result<
                     if let Err(e) = result {
                         *error.lock().unwrap() = Some(e);
                     }
-                    progress(done.load(Ordering::Relaxed), total);
+                    if !progress(done.load(Ordering::Relaxed), total) {
+                        *error.lock().unwrap() = Some("Stopped".into());
+                    }
                 }
             });
         }
@@ -179,14 +184,30 @@ mod tests {
             size: 3,
         };
         assert!(
-            download(std::slice::from_ref(&file), &|_, _| ())
+            download(std::slice::from_ref(&file), &|_, _| true)
                 .unwrap_err()
                 .contains("checksum")
         );
         assert!(!path.exists() && !path.with_added_extension("part").exists());
         file.sha1 = "a9993e364706816aba3e25717850c26c9cd0d89d".into();
-        download(&[file], &|_, _| ()).unwrap();
+        download(&[file], &|_, _| true).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"abc");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_download_can_be_stopped() {
+        let dir = std::env::temp_dir().join(format!("loom-stop-{}", std::process::id()));
+        let url = serve(b"abc");
+        let file = |n: u32| File {
+            url: url.clone(),
+            path: dir.join(n.to_string()),
+            sha1: "a9993e364706816aba3e25717850c26c9cd0d89d".into(),
+            size: 3,
+        };
+        let files: Vec<File> = (0..200).map(file).collect();
+        assert_eq!(download(&files, &|_, _| false).unwrap_err(), "Stopped");
+        assert!(fs::read_dir(&dir).unwrap().count() < 200);
         fs::remove_dir_all(dir).unwrap();
     }
 }

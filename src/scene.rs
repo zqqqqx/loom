@@ -9,6 +9,12 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
 const SHADOW_SIZE: u32 = 2048;
+const BACKGROUND: wgpu::Color = wgpu::Color {
+    r: 4.0 / 255.0,
+    g: 5.0 / 255.0,
+    b: 7.0 / 255.0,
+    a: 1.0,
+};
 /// Animation frames (30 per second in the mockup) where a switch starts and is finished.
 pub const SWITCH: Range<f32> = 18.0..104.0;
 /// Part of the same timeline in which the new island grows from nothing to complete.
@@ -47,6 +53,22 @@ pub struct View {
     /// 0 = overview, 1 = standing on the island.
     pub dive: f32,
     pub sway: Vec2,
+    /// Moves the picture, in half screens to the right and up.
+    pub shift: Vec2,
+}
+
+impl View {
+    /// One finished island, seen from the front.
+    pub fn still(current: usize) -> Self {
+        Self {
+            current,
+            leaving: None,
+            frame: SETTLED,
+            dive: 0.0,
+            sway: Vec2::ZERO,
+            shift: Vec2::ZERO,
+        }
+    }
 }
 
 /// Top, side and bottom texture, tint, emission, roughness, 1 = tint only the top.
@@ -268,12 +290,20 @@ fn camera(view: &View, aspect: f32) -> (Mat4, Vec3) {
     let lens = 29.5 + (24.0 - 29.5) * t;
     let fov = 2.0 * (18.0 / lens * 9.0 / 16.0_f32).atan();
     let proj = glam::camera::rh::proj::directx::perspective(fov, aspect, 0.3, 120.0);
+    let shift = Mat4::from_cols(
+        Vec4::X,
+        Vec4::Y,
+        Vec4::Z,
+        Vec4::new(view.shift.x, view.shift.y, 0.0, 1.0),
+    );
     (
-        proj * glam::camera::rh::view::look_at_mat4(
-            eye,
-            target.lerp(end_target, (t * 1.3).min(1.0)),
-            Vec3::Z,
-        ),
+        shift
+            * proj
+            * glam::camera::rh::view::look_at_mat4(
+                eye,
+                target.lerp(end_target, (t * 1.3).min(1.0)),
+                Vec3::Z,
+            ),
         eye,
     )
 }
@@ -309,6 +339,7 @@ pub struct Scene {
     shadow: wgpu::RenderPipeline,
     blit: wgpu::RenderPipeline,
     target: Option<Target>,
+    background: wgpu::Color,
 }
 
 impl Scene {
@@ -558,6 +589,7 @@ impl Scene {
             shadow,
             blit,
             target: None,
+            background: BACKGROUND,
         }
     }
 
@@ -687,12 +719,7 @@ impl Scene {
                 depth_slice: None,
                 resolve_target: Some(&target.picture_view),
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: 4.0 / 255.0,
-                        g: 5.0 / 255.0,
-                        b: 7.0 / 255.0,
-                        a: 1.0,
-                    }),
+                    load: wgpu::LoadOp::Clear(self.background),
                     store: wgpu::StoreOp::Discard,
                 },
             })],
@@ -713,6 +740,28 @@ impl Scene {
             pass.set_bind_group(1, &self.draws[slot].1, &[]);
             pass.draw(0..36, range);
         }
+    }
+
+    /// A small picture of every island on a transparent background.
+    pub fn thumbnails(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        size: u32,
+    ) -> Vec<wgpu::TextureView> {
+        let before = self.target.take();
+        self.background = wgpu::Color::TRANSPARENT;
+        let views = (0..self.islands.len())
+            .map(|i| {
+                let mut encoder = device.create_command_encoder(&Default::default());
+                self.render(device, queue, &mut encoder, [size, size], &View::still(i));
+                queue.submit([encoder.finish()]);
+                self.target.take().expect("created by render").picture_view
+            })
+            .collect();
+        self.background = BACKGROUND;
+        self.target = before;
+        views
     }
 
     pub fn paint(&self, pass: &mut wgpu::RenderPass<'static>) {

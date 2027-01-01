@@ -1,9 +1,9 @@
 //! Microsoft sign-in with a device code, the ownership check, and the encrypted account file.
 use crate::net::{AGENT, Result, read};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
-    path::PathBuf,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::{
@@ -28,11 +28,15 @@ fn sign_in(part: usize) -> &'static str {
         .expect("five parts in LOOM_SIGN_IN")
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Account {
     pub name: String,
     pub uuid: String,
     pub token: String,
+    /// Address of the skin picture, empty if there is none.
+    #[serde(default)]
+    pub skin: String,
+    /// Empty once Microsoft no longer accepts the sign-in.
     refresh: String,
     expires: u64,
 }
@@ -97,9 +101,12 @@ pub fn sign_in_with_code(
 }
 
 /// Account with a token that is valid for at least another hour.
-pub fn fresh(account: Account) -> Result<Account> {
+pub fn fresh(account: &Account) -> Result<Account> {
     if account.expires > now() + 3600 {
-        return Ok(account);
+        return Ok(account.clone());
+    }
+    if account.refresh.is_empty() {
+        return Err(SIGN_IN_AGAIN.into());
     }
     let form = [
         ("client_id", sign_in(2)),
@@ -110,13 +117,43 @@ pub fn fresh(account: Account) -> Result<Account> {
     let (status, answer) = read(AGENT.post(sign_in(1)).send_form(form))?;
     match status {
         200 => finish(&answer),
-        400 => {
-            sign_out();
-            Err("Your sign-in has expired. Please sign in again.".into())
-        }
+        400 => Err(SIGN_IN_AGAIN.into()),
         _ => Err(format!(
             "Microsoft sign-in is not available right now ({status})"
         )),
+    }
+}
+fn skin_of(profile: &Value) -> String {
+    let active = profile["skins"]
+        .as_array()
+        .and_then(|s| s.iter().find(|s| s["state"] == "ACTIVE"));
+    active
+        .and_then(|s| s["url"].as_str())
+        .unwrap_or_default()
+        .replace("http://", "https://")
+}
+/// Looks up the skin of an account that was saved without one. Empty if the token is too old.
+pub fn find_skin(account: &Account) -> String {
+    let answer = read(
+        AGENT
+            .get("https://api.minecraftservices.com/minecraft/profile")
+            .header("Authorization", format!("Bearer {}", account.token))
+            .call(),
+    );
+    answer
+        .map(|(_, profile)| skin_of(&profile))
+        .unwrap_or_default()
+}
+/// Message for an account that has to be entered again.
+pub const SIGN_IN_AGAIN: &str = "This account has to sign in again.";
+
+impl Account {
+    pub fn expired(&self) -> bool {
+        self.refresh.is_empty()
+    }
+    pub fn expire(&mut self) {
+        self.refresh.clear();
+        self.expires = 0;
     }
 }
 
@@ -184,19 +221,15 @@ fn finish(microsoft: &Value) -> Result<Account> {
                 .into(),
         );
     }
-    let account = Account {
+    let skin = skin_of(&profile);
+    Ok(Account {
         name: text(&profile, "name")?,
         uuid: text(&profile, "id")?,
+        skin,
         refresh,
         expires: now() + game["expires_in"].as_u64().unwrap_or(0),
         token,
-    };
-    save(&account)?;
-    Ok(account)
-}
-
-fn path() -> PathBuf {
-    crate::game::root().join("account.bin")
+    })
 }
 
 /// Encrypts or decrypts for the current Windows user.
@@ -242,28 +275,73 @@ fn protect(data: &[u8], encrypt: bool) -> Option<Vec<u8>> {
     }
 }
 
-fn save(a: &Account) -> Result<()> {
-    let plain = json!({ "name": a.name, "uuid": a.uuid, "token": a.token, "refresh": a.refresh, "expires": a.expires }).to_string();
-    let data = protect(plain.as_bytes(), true).ok_or("Windows could not encrypt the account")?;
-    fs::create_dir_all(crate::game::root())
-        .and_then(|()| fs::write(path(), data))
-        .map_err(|e| format!("Could not save the account: {e}"))
+/// All signed-in accounts. Encrypted on disk for the current Windows user.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Accounts {
+    pub list: Vec<Account>,
+    /// UUID of the account used when a pack has no own choice.
+    pub default: String,
 }
 
-pub fn load() -> Option<Account> {
-    let v: Value = serde_json::from_slice(&protect(&fs::read(path()).ok()?, false)?).ok()?;
-    let get = |k| text(&v, k).ok();
-    Some(Account {
-        name: get("name")?,
-        uuid: get("uuid")?,
-        token: get("token")?,
-        refresh: get("refresh")?,
-        expires: v["expires"].as_u64()?,
-    })
-}
+impl Accounts {
+    pub fn load() -> Self {
+        let root = crate::game::root();
+        let read = |name: &str| protect(&fs::read(root.join(name)).ok()?, false);
+        if let Some(all) = read("accounts.bin").and_then(|d| serde_json::from_slice(&d).ok()) {
+            return all;
+        }
+        // Loom 0.1 kept a single account.
+        let mut all = Self::default();
+        if let Some(old) = read("account.bin").and_then(|d| serde_json::from_slice(&d).ok()) {
+            all.put(old);
+            if all.save().is_ok() {
+                let _ = fs::remove_file(root.join("account.bin"));
+            }
+        }
+        all
+    }
 
-pub fn sign_out() {
-    let _ = fs::remove_file(path());
+    pub fn save(&self) -> Result<()> {
+        let plain = serde_json::to_vec(self).map_err(|e| e.to_string())?;
+        let data = protect(&plain, true).ok_or("Windows could not encrypt the accounts")?;
+        let root = crate::game::root();
+        let part = root.join("accounts.part");
+        fs::create_dir_all(&root)
+            .and_then(|()| fs::write(&part, data))
+            .and_then(|()| fs::rename(&part, root.join("accounts.bin")))
+            .map_err(|e| format!("Could not save the accounts: {e}"))
+    }
+
+    /// Adds an account or replaces the one with the same UUID.
+    pub fn put(&mut self, account: Account) {
+        if self.list.is_empty() {
+            self.default = account.uuid.clone();
+        }
+        match self.list.iter_mut().find(|a| a.uuid == account.uuid) {
+            Some(old) => *old = account,
+            None => self.list.push(account),
+        }
+    }
+
+    pub fn remove(&mut self, uuid: &str) {
+        self.list.retain(|a| a.uuid != uuid);
+        if self.default == uuid {
+            self.default = self
+                .list
+                .first()
+                .map(|a| a.uuid.clone())
+                .unwrap_or_default();
+        }
+    }
+
+    /// The wanted account, or the default one if it is gone.
+    pub fn pick(&self, wanted: Option<&str>) -> Option<&Account> {
+        let find = |id: &str| self.list.iter().find(|a| a.uuid == id);
+        wanted
+            .and_then(find)
+            .or_else(|| find(&self.default))
+            .or(self.list.first())
+    }
 }
 
 #[cfg(test)]
@@ -275,5 +353,36 @@ mod tests {
         assert!(!locked.windows(secret.len()).any(|w| w == secret));
         assert_eq!(super::protect(&locked, false).unwrap(), secret);
         assert!(super::protect(b"broken", false).is_none());
+    }
+
+    fn account(uuid: &str) -> super::Account {
+        super::Account {
+            uuid: uuid.into(),
+            refresh: "r".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn packs_fall_back_to_the_default_account() {
+        let mut all = super::Accounts::default();
+        assert!(all.pick(None).is_none());
+        all.put(account("a"));
+        all.put(account("b"));
+        all.put(account("a"));
+        assert_eq!((all.list.len(), all.default.as_str()), (2, "a"));
+        assert_eq!(all.pick(Some("b")).unwrap().uuid, "b");
+        assert_eq!(all.pick(Some("gone")).unwrap().uuid, "a");
+        all.remove("a");
+        assert_eq!(all.pick(None).unwrap().uuid, "b");
+    }
+
+    #[test]
+    fn the_old_single_account_file_still_reads() {
+        let old = r#"{"name":"n","uuid":"u","token":"t","refresh":"r","expires":5}"#;
+        assert_eq!(
+            serde_json::from_str::<super::Account>(old).unwrap().uuid,
+            "u"
+        );
     }
 }

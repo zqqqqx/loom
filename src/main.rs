@@ -2,8 +2,11 @@
 mod account;
 mod app;
 mod blocks;
+mod draw;
 mod game;
+mod games;
 mod headless;
+mod logs;
 mod net;
 mod scene;
 mod session;
@@ -17,7 +20,8 @@ fn main() -> eframe::Result {
         }
         ["--install", version] => {
             let result = game::prepare(version, &|done, total| {
-                println!("{} / {} MB", done >> 20, total >> 20)
+                println!("{} / {} MB", done >> 20, total >> 20);
+                true
             });
             println!("{}", result.map_or_else(|e| e, |_| "ready".into()));
             return Ok(());

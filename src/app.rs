@@ -1,49 +1,58 @@
-//! The window: start view, pack switch, sign-in, loading and the dive into the game.
-// shortcut: packs are still fixed and only the first one can be played, real packs come with stage 3
+//! The window: start view, accounts, running games and logs.
+// shortcut: packs are still fixed and only the first one can be played, real packs come with stage 4
 use crate::{
-    game,
-    scene::{self, SETTLED, SWITCH, Scene, View},
-    session::{Session, Stage},
+    account::Account,
+    draw::{Draw, ERROR, WARNING, black, bold, white},
+    games::{Game, Pack, Step},
+    logs::{self, Level, Line, Past, Tail},
+    scene::{self, SWITCH, Scene, View},
+    session::{self, Session, SignIn},
 };
 use eframe::{
     egui::{
-        self, Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Vec2, ViewportCommand, pos2,
-        vec2,
+        self, Align2, Color32, FontFamily, FontId, Key, Rect, Sense, TextureHandle, TextureId,
+        Vec2, ViewportCommand, pos2, vec2,
     },
     egui_wgpu, wgpu,
 };
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
     time::Instant,
 };
 
-const PACKS: [&str; 4] = ["Fabric 26.3", "Survival", "Adventure", "PvP"];
-const VERSION: &str = "26.3";
-const FOLDER: &str = "fabric-26.3";
 const SWITCH_TIME: f32 = 1.1;
 const DIVE_TIME: f32 = 1.7;
 const RETURN_TIME: f32 = 0.5;
 
 enum Motion {
     Still,
-    Switch {
-        from: usize,
-        since: Instant,
-    },
-    Dive {
-        since: Instant,
-    },
-    /// The game is running and the window is hidden.
-    Away,
-    Return {
-        since: Instant,
-    },
+    Switch { from: usize, since: Instant },
+    Dive { since: Instant },
+    Return { since: Instant },
 }
 
-/// Developer option: start a motion after a second, save a picture `delay` seconds later, then quit.
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Home,
+    Accounts,
+    Logs,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Popup {
+    None,
+    Games,
+    PackAccount,
+}
+/// Which log is open.
+#[derive(Clone, PartialEq)]
+enum Shown {
+    Game(u64),
+    Past(PathBuf),
+}
+
+/// Developer option: start something after a second, save a picture `delay` seconds later, then quit.
 pub struct Shot {
     pub path: String,
     pub action: String,
@@ -54,17 +63,24 @@ pub struct App {
     font: Option<Vec<bool>>,
     gpu: String,
     session: Session,
-    last_stage: Stage,
-    show_window: Arc<dyn Fn(bool) + Send + Sync>,
-    /// Set by the tray icon and when the game ends.
-    wake: Arc<AtomicBool>,
-    tray: Option<tray_icon::TrayIcon>,
-    /// The sign-in code is in the clipboard.
-    copied: bool,
+    packs: Vec<Pack>,
     current: usize,
     motion: Motion,
+    page: Page,
+    popup: Popup,
+    shown: Option<Shown>,
+    /// The open earlier log, read once.
+    past: Option<(PathBuf, Tail)>,
+    level: Level,
+    search: String,
+    /// Games that already had their dive.
+    dived: HashSet<u64>,
+    faces: HashMap<String, TextureHandle>,
+    thumbs: Vec<TextureId>,
     sway: Vec2,
     show_speed: bool,
+    /// The sign-in code is in the clipboard.
+    copied: bool,
     shot: Option<Shot>,
     started: Instant,
 }
@@ -99,86 +115,14 @@ impl egui_wgpu::CallbackTrait for Islands {
     }
 }
 
-fn white(alpha: f32) -> Color32 {
-    Color32::from_white_alpha((alpha.clamp(0.0, 1.0) * 255.0) as u8)
-}
 fn ramp(t: f32, from: f32, to: f32) -> f32 {
     ((t - from) / (to - from)).clamp(0.0, 1.0)
 }
-
-/// Text in the game's bitmap font. `pos` is the top centre, or the top left corner if `left`.
-fn pixel_text(
-    painter: &egui::Painter,
-    font: Option<&Vec<bool>>,
-    text: &str,
-    pos: Pos2,
-    px: f32,
-    left: bool,
-    color: Color32,
-) {
-    let Some(font) = font else {
-        painter.text(
-            pos,
-            if left {
-                Align2::LEFT_TOP
-            } else {
-                Align2::CENTER_TOP
-            },
-            text,
-            FontId::monospace(px * 8.0),
-            color,
-        );
-        return;
-    };
-    let scale = painter.ctx().pixels_per_point();
-    let px = (px * scale).round().max(1.0) / scale;
-    let (mut x, mut dots) = (0, Vec::new());
-    for c in text.bytes().filter(u8::is_ascii) {
-        let (cx, cy) = (usize::from(c % 16) * 8, usize::from(c / 16) * 8);
-        let glyph: Vec<(usize, usize)> = (0..64)
-            .map(|i| (i % 8, i / 8))
-            .filter(|(i, j)| font[(cy + j) * 128 + cx + i])
-            .collect();
-        x += match glyph.iter().map(|g| g.0).max() {
-            Some(width) => {
-                dots.extend(glyph.iter().map(|(i, j)| (x + i, *j)));
-                width + 2
-            }
-            None => 4,
-        };
+fn minutes(since: Instant) -> String {
+    match since.elapsed().as_secs() / 60 {
+        m if m >= 60 => format!("{} h {} min", m / 60, m % 60),
+        m => format!("{m} min"),
     }
-    let origin = if left {
-        pos
-    } else {
-        pos2(pos.x - x as f32 * px / 2.0, pos.y)
-    };
-    let origin = pos2(
-        (origin.x * scale).round() / scale,
-        (origin.y * scale).round() / scale,
-    );
-    let mut mesh = egui::Mesh::default();
-    for (i, j) in dots {
-        mesh.add_colored_rect(
-            Rect::from_min_size(origin + vec2(i as f32, j as f32) * px, Vec2::splat(px)),
-            color,
-        );
-    }
-    painter.add(mesh);
-}
-
-/// A small grass block for the tray.
-fn tray_image() -> tray_icon::Icon {
-    let pixel = |i: u32| {
-        let (x, y) = (i % 16, i / 16);
-        if y < 4 + (x * 7 + 3) % 3 {
-            [106, 170, 64, 255]
-        } else if (x * 5 + y * 3) % 7 == 0 {
-            [110, 78, 54, 255]
-        } else {
-            [134, 96, 67, 255]
-        }
-    };
-    tray_icon::Icon::from_rgba((0..256).flat_map(pixel).collect(), 16, 16).expect("16x16 icon")
 }
 
 /// Opens a web page or file with the program Windows uses for it.
@@ -186,155 +130,159 @@ fn open(target: impl AsRef<std::ffi::OsStr>) {
     let _ = std::process::Command::new("explorer").arg(target).spawn();
 }
 
-/// Texts of the two buttons and the line above them.
-struct Controls {
-    line: String,
-    main: &'static str,
-    enabled: bool,
-    second: Option<(&'static str, bool)>,
-}
-
-fn controls(stage: &Stage, playable: bool, copied: bool) -> Controls {
-    let c = |line: &str, main, enabled, second| Controls {
-        line: line.into(),
-        main,
-        enabled,
-        second,
-    };
-    match stage {
-        _ if !playable => c("Sample pack", "Play", false, None),
-        Stage::SignedOut => c(
-            "Sign in with the Microsoft account that owns Minecraft",
-            "Sign in",
-            true,
-            None,
-        ),
-        Stage::Code { url, .. } => {
-            let page = url
-                .trim_start_matches("https://")
-                .trim_start_matches("www.");
-            let line = if copied {
-                format!("Copied  ·  Paste it on {page}")
-            } else {
-                format!("Click the code to copy it, then enter it on {page}")
-            };
-            c(&line, "Open page", true, Some(("Cancel", true)))
+fn load_fonts(ctx: &egui::Context) {
+    let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:/Windows".into());
+    let mut fonts = egui::FontDefinitions::default();
+    let fallback = fonts.families[&FontFamily::Proportional].clone();
+    for (family, file) in [
+        (FontFamily::Proportional, "SegUIVar.ttf"),
+        (bold(), "seguisb.ttf"),
+        (FontFamily::Monospace, "CascadiaMono.ttf"),
+    ] {
+        let list = fonts
+            .families
+            .entry(family)
+            .or_insert_with(|| fallback.clone());
+        if let Ok(bytes) = std::fs::read(format!("{windows}/Fonts/{file}")) {
+            list.insert(0, file.into());
+            fonts
+                .font_data
+                .insert(file.into(), Arc::new(egui::FontData::from_owned(bytes)));
         }
-        Stage::Busy(what) => c(what, "Wait", false, None),
-        Stage::Ready => c(
-            "Minecraft 26.3  ·  Fabric",
-            "Play",
-            true,
-            Some(("Mods", false)),
-        ),
-        Stage::Loading { done, total } => c(
-            &format!("Downloading  ·  {} of {} MB", done >> 20, total >> 20),
-            "",
-            false,
-            None,
-        ),
-        Stage::Running => c("Minecraft is running", "Playing", false, None),
-        Stage::Failed(message, log) => c(
-            message,
-            "Try again",
-            true,
-            log.then_some(("Open log", true)),
-        ),
     }
+    ctx.set_fonts(fonts);
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<Shot>) -> Self {
-        let gpu = cc.wgpu_render_state.as_ref().expect("wgpu backend");
-        let (scene, font) = scene::load(&gpu.device, &gpu.queue, gpu.target_format);
-        gpu.renderer.write().callback_resources.insert(scene);
-        let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:/Windows".into());
-        if let Ok(bytes) = std::fs::read(format!("{windows}/Fonts/SegUIVar.ttf")) {
-            let mut fonts = egui::FontDefinitions::default();
-            fonts
-                .font_data
-                .insert("segoe".into(), Arc::new(egui::FontData::from_owned(bytes)));
-            fonts
-                .families
-                .entry(egui::FontFamily::Proportional)
-                .or_default()
-                .insert(0, "segoe".into());
-            cc.egui_ctx.set_fonts(fonts);
-        }
-        // Hidden windows are not redrawn, so the tray and the game thread talk to the window directly.
-        // Weak, because the program only ends once nobody holds the window any more.
-        let window = cc.winit_window().map(Arc::downgrade);
-        let take_focus = shot.is_none();
-        let show_window: Arc<dyn Fn(bool) + Send + Sync> = Arc::new(move |show| {
-            if let Some(w) = window.as_ref().and_then(std::sync::Weak::upgrade) {
-                w.set_visible(show);
-                if show && take_focus {
-                    w.focus_window();
-                }
-            }
-        });
-        let wake = Arc::new(AtomicBool::new(false));
-        let come_back = {
-            let (show, wake, ctx) = (show_window.clone(), wake.clone(), cc.egui_ctx.clone());
-            move |back: bool| {
-                if back {
-                    wake.store(true, Ordering::Relaxed);
-                    show(true);
-                }
-                ctx.request_repaint();
-            }
+        load_fonts(&cc.egui_ctx);
+        let ctx = cc.egui_ctx.clone();
+        let sample = |title: &str, island| Pack {
+            title: title.into(),
+            folder: String::new(),
+            version: String::new(),
+            island,
         };
-        let from_tray = come_back.clone();
-        tray_icon::TrayIconEvent::set_event_handler(Some(move |e| {
-            if matches!(
-                e,
-                tray_icon::TrayIconEvent::Click {
-                    button_state: tray_icon::MouseButtonState::Up,
-                    ..
-                }
-            ) {
-                from_tray(true);
-            }
-        }));
-        let session = Session::new(come_back);
-        Self {
-            font,
+        let first = Pack {
+            title: "Fabric 26.3".into(),
+            folder: "fabric-26.3".into(),
+            version: "26.3".into(),
+            island: 0,
+        };
+        let gpu = cc.wgpu_render_state.as_ref().expect("wgpu backend");
+        let mut app = Self {
+            font: None,
             gpu: gpu.adapter.get_info().name,
-            last_stage: session.stage(),
-            session,
-            show_window,
-            wake,
-            tray: None,
-            copied: false,
+            session: Session::new(move || ctx.request_repaint()),
+            packs: vec![
+                first,
+                sample("Survival", 1),
+                sample("Adventure", 2),
+                sample("PvP", 3),
+            ],
             current: 0,
             motion: Motion::Still,
+            page: Page::Home,
+            popup: Popup::None,
+            shown: None,
+            past: None,
+            level: Level::Info,
+            search: String::new(),
+            dived: HashSet::new(),
+            faces: HashMap::new(),
+            thumbs: Vec::new(),
             sway: Vec2::ZERO,
             show_speed: false,
+            copied: false,
             shot,
             started: Instant::now(),
-        }
+        };
+        app.load_scene(gpu);
+        app
+    }
+
+    fn load_scene(&mut self, gpu: &egui_wgpu::RenderState) {
+        let (mut scene, font) = scene::load(&gpu.device, &gpu.queue, gpu.target_format);
+        let views = scene.thumbnails(&gpu.device, &gpu.queue, 192);
+        let mut renderer = gpu.renderer.write();
+        self.thumbs
+            .drain(..)
+            .for_each(|t| renderer.free_texture(&t));
+        self.thumbs = views
+            .iter()
+            .map(|v| renderer.register_native_texture(&gpu.device, v, wgpu::FilterMode::Linear))
+            .collect();
+        renderer.callback_resources.insert(scene);
+        self.font = font;
+    }
+
+    fn pack(&self) -> &Pack {
+        &self.packs[self.current]
+    }
+    /// The account the current pack would start with.
+    fn account(&self) -> Option<Account> {
+        let wanted = session::pack_account(&self.pack().folder);
+        self.session.accounts().pick(wanted.as_deref()).cloned()
+    }
+    /// The game of the current pack that is still getting ready.
+    fn starting<'a>(&self, games: &'a [Game]) -> Option<&'a Game> {
+        games
+            .iter()
+            .rev()
+            .find(|g| g.pack == *self.pack() && g.pid.is_none())
     }
 
     fn go_to(&mut self, pack: usize) {
-        let free = matches!(
-            self.last_stage,
-            Stage::SignedOut | Stage::Ready | Stage::Failed(..)
-        );
-        if free
+        if self.page == Page::Home
             && matches!(self.motion, Motion::Still)
-            && pack < PACKS.len()
+            && pack < self.packs.len()
             && pack != self.current
         {
             self.motion = Motion::Switch {
-                from: self.current,
+                from: self.packs[self.current].island,
                 since: Instant::now(),
             };
             self.current = pack;
+            self.popup = Popup::None;
+            self.session.clear_notice();
+        }
+    }
+    fn show_page(&mut self, page: Page) {
+        self.page = page;
+        self.popup = Popup::None;
+        self.past = None;
+    }
+    fn show_log(&mut self, shown: Shown) {
+        self.show_page(Page::Logs);
+        self.shown = Some(shown);
+    }
+
+    fn play(&mut self) {
+        match self.account() {
+            Some(a) if !a.expired() => {
+                self.session.play(&self.pack().clone(), &a);
+            }
+            _ => self.session.sign_in(),
+        }
+    }
+    fn copy_code(&mut self, ctx: &egui::Context) {
+        if let SignIn::Code { code, .. } = self.session.sign_in_state() {
+            ctx.copy_text(code);
+            self.copied = true;
+        }
+    }
+    fn open_sign_in_page(&mut self, ctx: &egui::Context) {
+        if let SignIn::Code { url, .. } = self.session.sign_in_state() {
+            self.copy_code(ctx);
+            if url.starts_with("https://") {
+                open(url);
+            }
         }
     }
 
     fn input(&mut self, ctx: &egui::Context) {
-        let (step, enter, speed) = ctx.input(|i| {
+        let typing = ctx.memory(|m| m.focused().is_some());
+        let (step, speed, back) = ctx.input(|i| {
             let wheel: f32 = i
                 .events
                 .iter()
@@ -348,108 +296,62 @@ impl App {
                 .sum();
             let next =
                 i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::ArrowDown) || wheel < 0.0;
-            let back = i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::ArrowUp) || wheel > 0.0;
+            let before =
+                i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::ArrowUp) || wheel > 0.0;
             (
-                next as i32 - back as i32,
-                i.key_pressed(Key::Enter),
+                next as i32 - before as i32,
                 i.key_pressed(Key::F),
+                i.key_pressed(Key::Escape),
             )
         });
-        self.show_speed ^= speed;
-        if step != 0 {
+        self.show_speed ^= speed && !typing;
+        if back && self.popup != Popup::None {
+            self.popup = Popup::None;
+        } else if back {
+            self.show_page(Page::Home);
+        }
+        if step != 0 && self.popup == Popup::None {
             self.go_to(self.current.wrapping_add_signed(step as isize));
         }
-        if enter {
-            self.main_button(ctx);
-        }
     }
 
-    fn main_button(&mut self, ctx: &egui::Context) {
-        if self.current != 0 || !matches!(self.motion, Motion::Still) {
-            return;
-        }
-        match &self.last_stage {
-            Stage::SignedOut => self.session.sign_in(),
-            Stage::Code { url, .. } => {
-                if url.starts_with("https://") {
-                    open(url);
-                }
-                self.copy_code(ctx);
-            }
-            Stage::Ready | Stage::Failed(..) => self.session.play(VERSION, FOLDER),
-            Stage::Busy(_) | Stage::Loading { .. } | Stage::Running => {}
-        }
-    }
-
-    fn copy_code(&mut self, ctx: &egui::Context) {
-        if let Stage::Code { code, .. } = &self.last_stage {
-            ctx.copy_text(code.clone());
-            self.copied = true;
-        }
-    }
-
-    fn second_button(&self) {
-        match self.last_stage {
-            Stage::Code { .. } => self.session.cancel(),
-            Stage::Failed(_, true) => open(game::pack_dir(FOLDER).join("logs").join("latest.log")),
-            _ => {}
-        }
-    }
-
-    /// Reacts to what the background threads did since the last picture.
-    fn follow_session(&mut self, frame: &eframe::Frame) {
-        let stage = self.session.stage();
-        if stage != self.last_stage {
-            if stage == Stage::Running {
+    /// Starts the dive when a game comes up, and picks up textures and faces that arrived.
+    fn follow(&mut self, ctx: &egui::Context, frame: &eframe::Frame, games: &[Game]) {
+        for g in games.iter().filter(|g| g.step == Step::Running) {
+            if self.dived.insert(g.id)
+                && self.page == Page::Home
+                && g.pack == *self.pack()
+                && matches!(self.motion, Motion::Still)
+            {
                 self.motion = Motion::Dive {
                     since: Instant::now(),
                 };
+                self.popup = Popup::None;
             }
-            // The first download brings the textures and the font.
-            if self.font.is_none()
-                && matches!(stage, Stage::Busy(_))
-                && let Some(gpu) = frame.wgpu_render_state()
+        }
+        if self.font.is_none()
+            && games.iter().any(|g| g.pid.is_some())
+            && let Some(gpu) = frame.wgpu_render_state()
+        {
+            self.load_scene(gpu);
+        }
+        for a in &self.session.accounts().list {
+            if !self.faces.contains_key(&a.uuid)
+                && let Some(face) = self.session.face(&a.uuid)
             {
-                let (scene, font) = scene::load(&gpu.device, &gpu.queue, gpu.target_format);
-                gpu.renderer.write().callback_resources.insert(scene);
-                self.font = font;
+                let image = egui::ColorImage::from_rgba_unmultiplied([8, 8], &face.concat());
+                self.faces.insert(
+                    a.uuid.clone(),
+                    ctx.load_texture(&a.uuid, image, egui::TextureOptions::NEAREST),
+                );
             }
+        }
+        if self.session.sign_in_state() == SignIn::Idle {
             self.copied = false;
-            self.last_stage = stage;
         }
-        let running = self.last_stage == Stage::Running;
-        if !running {
-            self.tray = None;
-        }
-        let woken = self.wake.swap(false, Ordering::Relaxed);
-        match self.motion {
-            Motion::Dive { since } if since.elapsed().as_secs_f32() > DIVE_TIME + 0.1 => {
-                self.motion = if running {
-                    Motion::Away
-                } else {
-                    Motion::Return {
-                        since: Instant::now(),
-                    }
-                };
-                if running {
-                    self.tray = tray_icon::TrayIconBuilder::new()
-                        .with_tooltip("Loom")
-                        .with_icon(tray_image())
-                        .build()
-                        .ok();
-                    // Without a tray icon the window could not be brought back by hand, so it stays.
-                    if self.tray.is_some() {
-                        (self.show_window)(false);
-                    }
-                }
-            }
-            Motion::Away if woken || !running => {
-                self.motion = Motion::Return {
-                    since: Instant::now(),
-                }
-            }
-            _ => {}
-        }
+    }
+    fn face(&self, uuid: &str) -> Option<TextureId> {
+        self.faces.get(uuid).map(TextureHandle::id)
     }
 }
 
@@ -460,30 +362,31 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        self.follow_session(frame);
+        let games = self.session.games();
+        self.follow(&ctx, frame, &games);
         self.input(&ctx);
         let screen = ctx.content_rect();
         let s = screen.height() / 1080.0;
 
         // Where the animation stands: title and interface opacity, darkness, and the 3D view.
+        let island = self.pack().island;
         let (mut title, mut shown, mut interface, mut dark) = (1.0, self.current, 1.0, 0.0);
-        let mut view = View {
-            current: self.current,
-            leaving: None,
-            frame: SETTLED,
-            dive: 0.0,
-            sway: glam::Vec2::ZERO,
-        };
+        let mut view = View::still(island);
         match self.motion {
             Motion::Still => {}
             Motion::Switch { from, since } => {
                 let t = since.elapsed().as_secs_f32();
                 view.leaving = Some(from);
                 view.frame = SWITCH.start + (SWITCH.end - SWITCH.start) * t / SWITCH_TIME;
+                let before = self
+                    .packs
+                    .iter()
+                    .position(|p| p.island == from)
+                    .unwrap_or(shown);
                 (title, shown) = if t < 0.25 {
-                    (1.0 - ramp(t, 0.05, 0.25), from)
+                    (1.0 - ramp(t, 0.05, 0.25), before)
                 } else {
-                    (ramp(t, 0.3, 0.55), self.current)
+                    (ramp(t, 0.3, 0.55), shown)
                 };
                 if t >= SWITCH_TIME {
                     self.motion = Motion::Still;
@@ -494,8 +397,12 @@ impl eframe::App for App {
                 interface = 1.0 - ramp(t, 0.0, 0.35);
                 dark = ramp(t, DIVE_TIME - 0.3, DIVE_TIME);
                 view.dive = t / DIVE_TIME;
+                if t >= DIVE_TIME + 0.4 {
+                    self.motion = Motion::Return {
+                        since: Instant::now(),
+                    };
+                }
             }
-            Motion::Away => (interface, dark) = (0.0, 1.0),
             Motion::Return { since } => {
                 let t = since.elapsed().as_secs_f32();
                 interface = ramp(t, 0.1, RETURN_TIME);
@@ -506,13 +413,20 @@ impl eframe::App for App {
             }
         }
         // While downloading, the island is the progress bar.
-        if let Stage::Loading { done, total } = self.last_stage
+        if let Some(Step::Loading { done, total }) = self.starting(&games).map(|g| g.step)
             && total > 0
         {
             view.frame = scene::BUILD.start
                 + (scene::BUILD.end - scene::BUILD.start) * (done as f32 / total as f32);
         }
-        let moving = !matches!(self.motion, Motion::Still | Motion::Away);
+        // The island glides aside for pages and disappears behind the logs.
+        let id = ui.scope_id();
+        let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+        let aside =
+            ease(ctx.animate_bool_with_time(id.with("aside"), self.page != Page::Home, 0.35));
+        let covered =
+            ease(ctx.animate_bool_with_time(id.with("covered"), self.page == Page::Logs, 0.25));
+        view.shift = glam::vec2(-0.52, -0.16) * aside;
 
         // The island turns a little with the mouse and rests when the mouse does.
         let goal = ctx.pointer_hover_pos().map_or(Vec2::ZERO, |p| {
@@ -521,38 +435,36 @@ impl eframe::App for App {
         self.sway +=
             (goal - self.sway) * (1.0 - (-6.0 * ctx.input(|i| i.stable_dt).min(0.1)).exp());
         view.sway = glam::vec2(self.sway.x, self.sway.y);
-        if moving || (goal - self.sway).length() > 2e-4 {
+        if !matches!(self.motion, Motion::Still)
+            || (covered < 1.0 && (goal - self.sway).length() > 2e-4)
+        {
             ctx.request_repaint();
+        } else if games.iter().any(|g| g.pid.is_some()) {
+            // Playing times change once a minute.
+            ctx.request_repaint_after(std::time::Duration::from_secs(20));
         }
 
         let painter = ui.painter().clone();
-        let size = (screen.size() * ctx.pixels_per_point()).round();
-        painter.add(egui_wgpu::Callback::new_paint_callback(
-            screen,
-            Islands {
-                view,
-                size: [size.x as u32, size.y as u32],
-            },
-        ));
-
-        // A soft shade keeps the text readable.
-        let mut shade = egui::Mesh::default();
-        for (y, a) in [
-            (screen.bottom() - 560.0 * s, 0.0),
-            (screen.bottom(), 0.82 * interface),
-        ] {
-            let c = Color32::from_black_alpha((a * 255.0) as u8);
-            shade.colored_vertex(pos2(screen.left(), y), c);
-            shade.colored_vertex(pos2(screen.right(), y), c);
+        if covered < 1.0 {
+            let size = (screen.size() * ctx.pixels_per_point()).round();
+            painter.add(egui_wgpu::Callback::new_paint_callback(
+                screen,
+                Islands {
+                    view,
+                    size: [size.x as u32, size.y as u32],
+                },
+            ));
         }
-        shade.add_triangle(0, 1, 2);
-        shade.add_triangle(1, 2, 3);
-        painter.add(shade);
+        painter.rect_filled(
+            screen,
+            0.0,
+            Color32::from_rgba_unmultiplied(4, 5, 7, (covered * 255.0) as u8),
+        );
 
         // Title bar: drag to move, double click to maximise.
         let bar = ui.interact(
             Rect::from_min_size(screen.min, vec2(screen.width(), 104.0 * s)),
-            ui.scope_id().with("bar"),
+            id.with("bar"),
             Sense::click_and_drag(),
         );
         if bar.drag_started() {
@@ -562,58 +474,76 @@ impl eframe::App for App {
             let full = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!full));
         }
-        let button = |id: &str, label: &str, enabled: bool, rect: Rect| {
-            let r = ui.interact(
-                rect,
-                ui.scope_id().with(id),
-                if enabled {
-                    Sense::click()
-                } else {
-                    Sense::hover()
-                },
-            );
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-            if enabled {
-                r.on_hover_cursor(egui::CursorIcon::PointingHand)
-            } else {
-                r
-            }
+        let font = self.font.clone();
+        let mut d = Draw {
+            ui,
+            painter,
+            origin: screen.min,
+            s,
+            w: screen.width() / s,
+            font: font.as_ref(),
+            alpha: interface,
         };
-        let font = self.font.as_ref();
-        let small = FontId::proportional(20.0 * s);
-        pixel_text(
-            &painter,
-            font,
+        let busy = !matches!(self.motion, Motion::Still | Motion::Switch { .. });
+        self.top_bar(&d, &games, busy);
+        d.alpha = interface * (1.0 - aside);
+        if self.page == Page::Home {
+            self.home(&d, &games, title, shown);
+        }
+        d.alpha = interface * aside;
+        match self.page {
+            Page::Home => {}
+            Page::Accounts => self.accounts_page(&d, &games),
+            Page::Logs => self.logs_page(&d, &games),
+        }
+        d.alpha = interface;
+        self.popups(&d, &games);
+        d.painter.rect_filled(screen, 0.0, black(dark));
+        if self.show_speed {
+            ctx.request_repaint();
+            let ms = ctx.input(|i| i.stable_dt) * 1000.0;
+            d.text(
+                48.0,
+                110.0,
+                Align2::LEFT_TOP,
+                18.0,
+                &format!("{:.0} fps  {}", 1000.0 / ms.max(0.1), self.gpu),
+                0.8,
+            );
+        }
+        self.save_shot(&ctx);
+    }
+}
+
+impl App {
+    fn top_bar(&mut self, d: &Draw, games: &[Game], busy: bool) {
+        let ctx = d.painter.ctx();
+        let home = self.page == Page::Home;
+        if !home {
+            d.strokes(&[(60.0, 47.0), (52.0, 56.0), (60.0, 65.0)], 1.0);
+            if d.button("back", "Back", d.rect(36.0, 28.0, 156.0, 56.0), true)
+                .clicked()
+            {
+                self.show_page(Page::Home);
+            }
+        }
+        d.pixel(
             "LOOM",
-            screen.min + vec2(48.0, 40.0) * s,
-            4.0 * s,
-            true,
-            white(interface),
+            if home { 48.0 } else { 84.0 },
+            40.0,
+            4.0,
+            false,
+            Color32::WHITE,
         );
-        for (i, (id, label)) in [("close", "Close"), ("minimize", "Minimize")]
-            .into_iter()
-            .enumerate()
-        {
-            let c = pos2(
-                screen.right() - (58.0 + 56.0 * i as f32) * s,
-                screen.top() + 56.0 * s,
-            );
-            let r = button(
-                id,
-                label,
-                true,
-                Rect::from_center_size(c, Vec2::splat(52.0 * s)),
-            );
-            let stroke = Stroke::new(
-                1.6 * s,
-                white(interface * if r.hovered() { 1.0 } else { 0.75 }),
-            );
-            let d = 6.5 * s;
+        for (i, label) in ["Close", "Minimize"].into_iter().enumerate() {
+            let x = d.w - 58.0 - 56.0 * i as f32;
+            let r = d.button(label, label, d.rect(x - 26.0, 30.0, 52.0, 52.0), true);
+            let (a, k) = (if r.hovered() { 1.0 } else { 0.75 }, 6.5);
             if i == 0 {
-                painter.line_segment([c - vec2(d, d), c + vec2(d, d)], stroke);
-                painter.line_segment([c + vec2(-d, d), c + vec2(d, -d)], stroke);
+                d.strokes(&[(x - k, 56.0 - k), (x + k, 56.0 + k)], a);
+                d.strokes(&[(x - k, 56.0 + k), (x + k, 56.0 - k)], a);
             } else {
-                painter.line_segment([c - vec2(d, 0.0), c + vec2(d, 0.0)], stroke);
+                d.strokes(&[(x - k, 56.0), (x + k, 56.0)], a);
             }
             if r.clicked() {
                 ctx.send_viewport_cmd(if i == 0 {
@@ -623,198 +553,772 @@ impl eframe::App for App {
                 });
             }
         }
-        if let Some(name) = self.session.name() {
-            let free = matches!(self.last_stage, Stage::Ready | Stage::Failed(..));
-            let rect = Rect::from_min_max(
-                pos2(screen.right() - 400.0 * s, screen.top() + 30.0 * s),
-                pos2(screen.right() - 160.0 * s, screen.top() + 82.0 * s),
+        let accounts = self.session.accounts();
+        let mut right = d.w - 176.0;
+        if let Some(a) = accounts.pick(None) {
+            let w = d.text_width(20.0, &a.name) + 104.0;
+            let rect = d.rect(right - w, 28.0, w, 56.0);
+            let r = d.button("account", "Accounts", rect, !busy);
+            if r.hovered() {
+                d.fill(rect, 0.08);
+            }
+            d.face(self.face(&a.uuid), &a.name, right - w + 8.0, 36.0, 40.0);
+            d.text(
+                right - w + 64.0,
+                56.0,
+                Align2::LEFT_CENTER,
+                20.0,
+                &a.name,
+                1.0,
             );
-            let r = button("account", "Sign out", free, rect);
-            let label = if free && r.hovered() {
-                "Sign out"
-            } else {
-                &name
-            };
-            painter.text(
-                rect.right_center(),
-                Align2::RIGHT_CENTER,
-                label,
-                small.clone(),
-                white(interface * if r.hovered() { 1.0 } else { 0.74 }),
+            d.strokes(
+                &[
+                    (right - 30.0, 53.0),
+                    (right - 24.0, 59.0),
+                    (right - 18.0, 53.0),
+                ],
+                1.0,
             );
             if r.clicked() {
-                self.session.sign_out();
+                self.show_page(Page::Accounts);
+            }
+            right -= w + 8.0;
+        }
+        if !games.is_empty() {
+            let rect = d.rect(right - 84.0, 28.0, 84.0, 56.0);
+            let r = d.button("games", "Running games", rect, !busy);
+            if r.hovered() || self.popup == Popup::Games {
+                d.fill(rect, 0.12);
+            }
+            d.block(right - 72.0, 34.0, games.len());
+            if r.clicked() {
+                self.popup = if self.popup == Popup::Games {
+                    Popup::None
+                } else {
+                    Popup::Games
+                };
             }
         }
+    }
 
-        let x = screen.center().x;
-        let y = |v: f32| screen.top() + v * s;
-        let stage = self.last_stage.clone();
-        let heading = if let Stage::Code { code, .. } = &stage {
-            code
+    fn home(&mut self, d: &Draw, games: &[Game], title: f32, shown: usize) {
+        let ctx = d.painter.ctx().clone();
+        let x = d.w / 2.0;
+        // A soft shade keeps the text readable.
+        let mut shade = egui::Mesh::default();
+        for (y, a) in [(520.0, 0.0), (1080.0, 0.82 * d.alpha)] {
+            shade.colored_vertex(d.at(0.0, y), black(a));
+            shade.colored_vertex(d.at(d.w, y), black(a));
+        }
+        shade.add_triangle(0, 1, 2);
+        shade.add_triangle(1, 2, 3);
+        d.painter.add(shade);
+
+        let sign_in = self.session.sign_in_state();
+        let heading = if let SignIn::Code { code, .. } = &sign_in {
+            code.clone()
         } else {
-            PACKS[shown]
+            self.packs[shown].title.clone()
         };
-        pixel_text(
-            &painter,
-            font,
-            heading,
-            pos2(x, y(726.0)),
-            11.0 * s,
-            false,
-            white(title * interface),
-        );
-        let code_rect = Rect::from_center_size(pos2(x, y(770.0)), vec2(640.0, 110.0) * s);
-        let code_clicked = matches!(stage, Stage::Code { .. })
-            && button("code", "Copy code", true, code_rect).clicked();
-        let Controls {
-            line,
-            main,
-            enabled,
-            second,
-        } = controls(&stage, self.current == 0, self.copied);
-        painter.text(
-            pos2(x, y(850.0)),
-            Align2::CENTER_CENTER,
-            line,
-            small.clone(),
-            white(0.74 * interface),
-        );
+        d.pixel(&heading, x, 726.0, 11.0, true, white(title));
+        let line = |text: &str| d.text(x, 850.0, Align2::CENTER_CENTER, 20.0, text, 0.74);
+        let main = |label: &str, width: f32, enabled: bool, left: f32| {
+            d.primary(label, d.rect(left, 900.0, width, 64.0), enabled)
+        };
+        let second = |label: &str, left: f32, width: f32, enabled: bool| {
+            d.secondary(
+                ("second", label),
+                label,
+                d.rect(left, 900.0, width, 64.0),
+                enabled,
+            )
+            .clicked()
+        };
 
-        let (mut main_clicked, mut second_clicked) = (false, false);
-        if let Stage::Loading { done, total } = stage {
-            let bar = Rect::from_center_size(pos2(x, y(932.0)), vec2(360.0, 4.0) * s);
-            painter.rect_filled(bar, 0.0, white(0.16));
-            let part = if total > 0 {
-                done as f32 / total as f32
+        let running = games
+            .iter()
+            .any(|g| g.pack == *self.pack() && g.pid.is_some());
+        if let SignIn::Code { url, .. } = &sign_in {
+            let page = url
+                .trim_start_matches("https://")
+                .trim_start_matches("www.");
+            line(&if self.copied {
+                format!("Copied  ·  Paste it on {page}")
             } else {
-                0.0
-            };
-            painter.rect_filled(
-                Rect::from_min_size(bar.min, vec2(bar.width() * part, bar.height())),
-                0.0,
-                white(1.0),
-            );
-        } else {
-            let gap = if second.is_some() { 76.0 } else { 0.0 };
-            let rect = Rect::from_center_size(
-                pos2(x - gap * s, y(932.0)),
-                vec2(if main.len() > 7 { 288.0 } else { 244.0 }, 64.0) * s,
-            );
-            let r = button("main", main, enabled, rect);
-            let hover = ctx.animate_bool(r.id, enabled && r.hovered());
-            let strength = if enabled { 1.0 - 0.14 * hover } else { 0.28 };
-            painter.rect_filled(rect, 4.0 * s, white(interface * strength));
-            pixel_text(
-                &painter,
-                font,
-                main,
-                rect.center() - vec2(0.0, 16.0 * s),
-                4.0 * s,
-                false,
-                Color32::from_black_alpha((interface * 250.0) as u8),
-            );
-            main_clicked = r.clicked();
-            if let Some((label, on)) = second {
-                let rect = Rect::from_min_size(
-                    pos2(rect.right() + 16.0 * s, rect.top()),
-                    vec2(136.0, 64.0) * s,
-                );
-                let r = button("second", label, on, rect);
-                painter.rect_filled(
-                    rect,
-                    4.0 * s,
-                    white(interface * if on && r.hovered() { 0.18 } else { 0.1 }),
-                );
-                painter.text(
-                    rect.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    small,
-                    white(interface * if on { 1.0 } else { 0.5 }),
-                );
-                second_clicked = r.clicked();
-            }
-        }
-        let mut target = None;
-        for (i, pack) in PACKS.iter().enumerate() {
-            let c = pos2(x + (i as f32 - 1.5) * 22.0 * s, y(1028.0));
-            if button(
-                pack,
-                pack,
+                format!("Click the code to copy it, then enter it on {page}")
+            });
+            if d.button(
+                "code",
+                "Copy code",
+                d.rect(x - 320.0, 715.0, 640.0, 110.0),
                 true,
-                Rect::from_center_size(c, vec2(22.0, 40.0) * s),
             )
             .clicked()
             {
-                target = Some(i);
+                self.copy_code(&ctx);
             }
-            painter.rect_filled(
-                Rect::from_center_size(c, Vec2::splat(8.0 * s)),
+            if main("Open page", 288.0, true, x - 220.0) {
+                self.open_sign_in_page(&ctx);
+            }
+            if second("Cancel", x + 84.0, 136.0, true) {
+                self.session.cancel_sign_in();
+            }
+        } else if sign_in == SignIn::Contacting {
+            line("Contacting Microsoft");
+            main("Wait", 244.0, false, x - 122.0);
+        } else if self.pack().folder.is_empty() {
+            line("Sample pack");
+            main("Play", 244.0, false, x - 122.0);
+        } else if let Some(g) = self.starting(games) {
+            let (id, step) = (g.id, g.step);
+            let part = if let Step::Loading { done, total } = step
+                && total > 0
+            {
+                line(&format!(
+                    "Downloading  ·  {} of {} MB",
+                    done >> 20,
+                    total >> 20
+                ));
+                done as f32 / total as f32
+            } else {
+                line(match step {
+                    Step::Stopping => "Stopping",
+                    Step::Starting => "Starting",
+                    _ => "Checking files",
+                });
+                0.0
+            };
+            d.painter
+                .rect_filled(d.rect(x - 180.0, 904.0, 360.0, 4.0), 0.0, d.white(0.16));
+            d.painter.rect_filled(
+                d.rect(x - 180.0, 904.0, 360.0 * part, 4.0),
                 0.0,
-                white(interface * if i == self.current { 1.0 } else { 0.32 }),
+                d.white(1.0),
             );
-        }
-        painter.rect_filled(screen, 0.0, Color32::from_black_alpha((dark * 255.0) as u8));
-        if self.show_speed {
-            ctx.request_repaint();
-            let ms = ctx.input(|i| i.stable_dt) * 1000.0;
-            painter.text(
-                screen.min + vec2(48.0, 110.0) * s,
-                Align2::LEFT_TOP,
-                format!("{:.0} fps  {}", 1000.0 / ms.max(0.1), self.gpu),
-                FontId::proportional(18.0 * s),
-                white(0.8),
+            let (cancel, _) = d.chip("Cancel", x + 46.0, 936.0);
+            if cancel {
+                self.session.stop(id);
+            }
+        } else {
+            let account = self.account();
+            let notice = self.session.notice();
+            let expired = account.as_ref().is_none_or(Account::expired);
+            match (&notice, &account) {
+                (Some(n), _) => line(&n.text),
+                (None, None) => line("Sign in with the Microsoft account that owns Minecraft"),
+                _ => line(&format!("Minecraft {}  ·  Fabric", self.pack().version)),
+            };
+            let label = match (expired, notice.is_some(), running) {
+                (true, ..) => "Sign in",
+                (_, true, _) => "Try again",
+                (_, _, true) => "Play again",
+                _ => "Play",
+            };
+            let width = if label.len() > 7 { 288.0 } else { 232.0 };
+            let Some(a) = account else {
+                if main(label, width, true, x - width / 2.0) {
+                    self.session.sign_in();
+                }
+                return self.dots(d);
+            };
+            let who = d.text_width(20.0, &a.name) + 112.0;
+            let last = if notice.as_ref().is_some_and(|n| n.log.is_some()) {
+                "Open log"
+            } else {
+                "Mods"
+            };
+            let left = x - (width + 16.0 + who + 16.0 + 124.0) / 2.0;
+            if main(label, width, true, left) {
+                self.play();
+            }
+            let rect = d.rect(left + width + 16.0, 900.0, who, 64.0);
+            let r = d.secondary("who", "", rect, true);
+            d.face(
+                self.face(&a.uuid),
+                &a.name,
+                left + width + 40.0,
+                918.0,
+                28.0,
             );
+            d.text(
+                left + width + 80.0,
+                932.0,
+                Align2::LEFT_CENTER,
+                20.0,
+                &a.name,
+                1.0,
+            );
+            let cx = left + width + 16.0 + who - 26.0;
+            d.strokes(&[(cx - 6.0, 929.0), (cx, 935.0), (cx + 6.0, 929.0)], 1.0);
+            if r.clicked() {
+                self.popup = Popup::PackAccount;
+            }
+            if second(last, left + width + 32.0 + who, 124.0, last == "Open log")
+                && let Some(log) = notice.and_then(|n| n.log)
+            {
+                self.show_log(Shown::Past(log));
+            }
         }
-        if code_clicked {
-            self.copy_code(&ctx);
-        }
-        if main_clicked {
-            self.main_button(&ctx);
-        }
-        if second_clicked {
-            self.second_button();
-        }
-        if let Some(i) = target {
-            self.go_to(i);
-        }
-        self.save_shot(&ctx);
+        self.dots(d);
     }
-}
 
-impl App {
+    fn dots(&mut self, d: &Draw) {
+        for i in 0..self.packs.len() {
+            let x = d.w / 2.0 + (i as f32 - (self.packs.len() as f32 - 1.0) / 2.0) * 22.0;
+            if d.button(
+                ("pack", i),
+                &self.packs[i].title,
+                d.rect(x - 11.0, 1008.0, 22.0, 40.0),
+                true,
+            )
+            .clicked()
+            {
+                self.go_to(i);
+            }
+            d.painter.rect_filled(
+                d.rect(x - 4.0, 1024.0, 8.0, 8.0),
+                0.0,
+                d.white(if i == self.current { 1.0 } else { 0.32 }),
+            );
+        }
+    }
+
+    /// One running game as a row. Returns whether the row and its stop button were clicked.
+    fn game_row(&self, d: &Draw, g: &Game, x: f32, y: f32, w: f32, selected: bool) -> (bool, bool) {
+        let rect = d.rect(x, y, w, 92.0);
+        let r = d.button(("game", g.id, x as i32), &g.pack.title, rect, true);
+        let hover = d.ui.rect_contains_pointer(rect);
+        if hover || selected {
+            d.fill(rect, 0.09);
+        }
+        if let Some(t) = self.thumbs.get(g.pack.island) {
+            d.image(*t, d.rect(x + 8.0, y + 4.0, 84.0, 84.0));
+        }
+        d.strong(x + 104.0, y + 32.0, &g.pack.title);
+        d.face(self.face(&g.uuid), &g.player, x + 104.0, y + 52.0, 20.0);
+        let place = match g.step {
+            Step::Running => g.place.as_str(),
+            Step::Stopping => "Stopping",
+            Step::Loading { .. } => "Downloading",
+            _ => "Starting",
+        };
+        d.text(
+            x + 132.0,
+            y + 62.0,
+            Align2::LEFT_CENTER,
+            17.0,
+            &format!("{}  ·  {place}", g.player),
+            0.66,
+        );
+        if hover {
+            let label = if g.step == Step::Stopping {
+                "Force"
+            } else {
+                "Stop"
+            };
+            let (stop, _) = d.chip(label, x + w - 16.0, y + 26.0);
+            return (r.clicked(), stop);
+        }
+        d.text(
+            x + w - 16.0,
+            y + 46.0,
+            Align2::RIGHT_CENTER,
+            17.0,
+            &minutes(g.since),
+            0.66,
+        );
+        (r.clicked(), false)
+    }
+
+    fn popups(&mut self, d: &Draw, games: &[Game]) {
+        if self.popup == Popup::Games && games.is_empty() {
+            self.popup = Popup::None;
+        }
+        if self.popup == Popup::None {
+            return;
+        }
+        // A click anywhere else closes the popup. Everything drawn after this lies above it.
+        let outside = d.ui.interact(
+            d.rect(0.0, 104.0, d.w, 976.0),
+            d.ui.scope_id().with("outside"),
+            Sense::click(),
+        );
+        let panel = |rect: Rect| {
+            let blocker =
+                d.ui.interact(rect, d.ui.scope_id().with("panel"), Sense::click());
+            d.painter
+                .rect_filled(rect, 6.0 * d.s, Color32::from_rgb(15, 16, 18));
+            blocker
+        };
+        if self.popup == Popup::Games {
+            let (w, rows) = (600.0, games.len().min(7));
+            let (x, h) = (d.w - 176.0 - w, 92.0 * rows as f32 + 90.0);
+            panel(d.rect(x, 100.0, w, h));
+            for (i, g) in games.iter().rev().take(rows).enumerate() {
+                let (open, stop) =
+                    self.game_row(d, g, x + 12.0, 112.0 + 92.0 * i as f32, w - 24.0, false);
+                if stop {
+                    self.session.stop(g.id);
+                } else if open {
+                    return self.show_log(Shown::Game(g.id));
+                }
+            }
+            let y = 112.0 + 92.0 * rows as f32;
+            d.line(x + 28.0, y + 8.0, w - 56.0);
+            let r = d.button(
+                "earlier",
+                "Earlier logs",
+                d.rect(x + 12.0, y + 14.0, 200.0, 52.0),
+                true,
+            );
+            d.text(
+                x + 28.0,
+                y + 40.0,
+                Align2::LEFT_CENTER,
+                20.0,
+                "Earlier logs",
+                if r.hovered() { 1.0 } else { 0.66 },
+            );
+            if r.clicked() {
+                let newest = games.last().map(|g| Shown::Game(g.id));
+                self.show_page(Page::Logs);
+                self.shown = newest;
+            }
+            if games.len() > 1 {
+                let r = d.button(
+                    "all",
+                    "Stop all",
+                    d.rect(x + w - 140.0, y + 14.0, 128.0, 52.0),
+                    true,
+                );
+                d.text(
+                    x + w - 28.0,
+                    y + 40.0,
+                    Align2::RIGHT_CENTER,
+                    20.0,
+                    "Stop all",
+                    if r.hovered() { 1.0 } else { 0.66 },
+                );
+                if r.clicked() {
+                    games
+                        .iter()
+                        .filter(|g| g.step != Step::Stopping)
+                        .for_each(|g| self.session.stop(g.id));
+                }
+            }
+        } else {
+            let accounts = self.session.accounts();
+            let now = self.account().map(|a| a.uuid);
+            let (w, h) = (420.0, 64.0 * (accounts.list.len() + 1) as f32 + 24.0);
+            let (x, top) = (d.w / 2.0 - w / 2.0 + 60.0, 884.0 - h);
+            panel(d.rect(x, top, w, h));
+            for (i, a) in accounts.list.iter().enumerate() {
+                let y = top + 12.0 + 64.0 * i as f32;
+                let rect = d.rect(x + 12.0, y, w - 24.0, 64.0);
+                let r = d.button(("choose", &a.uuid), &a.name, rect, true);
+                if r.hovered() || now.as_ref() == Some(&a.uuid) {
+                    d.fill(rect, if r.hovered() { 0.14 } else { 0.08 });
+                }
+                d.face(self.face(&a.uuid), &a.name, x + 28.0, y + 14.0, 36.0);
+                d.text(x + 80.0, y + 32.0, Align2::LEFT_CENTER, 20.0, &a.name, 1.0);
+                if r.clicked() {
+                    if let Err(e) = session::set_pack_account(&self.pack().folder, &a.uuid) {
+                        self.session.tell(e, None);
+                    }
+                    self.popup = Popup::None;
+                }
+            }
+            let y = top + h - 76.0;
+            let rect = d.rect(x + 12.0, y, w - 24.0, 64.0);
+            let r = d.button("manage", "Manage accounts", rect, true);
+            if r.hovered() {
+                d.fill(rect, 0.14);
+            }
+            d.text(
+                x + 28.0,
+                y + 32.0,
+                Align2::LEFT_CENTER,
+                20.0,
+                "Manage accounts",
+                0.8,
+            );
+            if r.clicked() {
+                self.show_page(Page::Accounts);
+            }
+        }
+        if outside.clicked() {
+            self.popup = Popup::None;
+        }
+    }
+
+    fn accounts_page(&mut self, d: &Draw, games: &[Game]) {
+        let ctx = d.painter.ctx().clone();
+        let (x, w) = (d.w / 2.0 - 80.0, d.w / 2.0 - 16.0);
+        d.pixel("Accounts", x, 200.0, 8.0, false, Color32::WHITE);
+        let accounts = self.session.accounts();
+        let mut y = 312.0;
+        for a in &accounts.list {
+            let rect = d.rect(x - 16.0, y, w, 84.0);
+            let r = d.button(("default", &a.uuid), &a.name, rect, true);
+            let (hover, main) = (d.ui.rect_contains_pointer(rect), accounts.default == a.uuid);
+            if main || hover {
+                d.fill(rect, if main { 0.09 } else { 0.05 });
+            }
+            d.face(self.face(&a.uuid), &a.name, x, y + 16.0, 52.0);
+            d.strong(x + 72.0, y + 30.0, &a.name);
+            let playing: Vec<&str> = games
+                .iter()
+                .filter(|g| g.uuid == a.uuid && g.step == Step::Running)
+                .map(|g| g.place.as_str())
+                .collect();
+            let line = match (a.expired(), playing.is_empty()) {
+                (true, _) => "Has to sign in again".to_owned(),
+                (_, true) => "Ready".into(),
+                _ => format!("Playing  ·  {}", playing.join(", ")),
+            };
+            d.text(x + 72.0, y + 58.0, Align2::LEFT_CENTER, 17.0, &line, 0.66);
+            if hover {
+                let (out, _) = d.chip("Sign out", x - 16.0 + w - 16.0, y + 22.0);
+                if out {
+                    self.session.sign_out(&a.uuid);
+                } else if r.clicked() {
+                    self.session.set_default(&a.uuid);
+                }
+            } else if main {
+                d.text(
+                    x - 16.0 + w - 16.0,
+                    y + 42.0,
+                    Align2::RIGHT_CENTER,
+                    20.0,
+                    "Default",
+                    0.66,
+                );
+            }
+            y += 92.0;
+        }
+        y += 24.0;
+        match self.session.sign_in_state() {
+            SignIn::Idle => {
+                if d.primary("Add account", d.rect(x, y, 340.0, 64.0), true) {
+                    self.session.sign_in();
+                }
+                let notice = self.session.notice().map(|n| n.text);
+                let text = notice.as_deref().unwrap_or(if accounts.list.is_empty() {
+                    "Your password stays with Microsoft"
+                } else {
+                    "Click an account to make it the default"
+                });
+                d.text(x + 364.0, y + 32.0, Align2::LEFT_CENTER, 17.0, text, 0.66);
+            }
+            SignIn::Contacting => {
+                d.text(
+                    x,
+                    y + 32.0,
+                    Align2::LEFT_CENTER,
+                    20.0,
+                    "Contacting Microsoft",
+                    0.74,
+                );
+            }
+            SignIn::Code { code, url } => {
+                d.pixel(&code, x, y, 8.0, false, Color32::WHITE);
+                if d.button("code", "Copy code", d.rect(x, y - 10.0, 460.0, 84.0), true)
+                    .clicked()
+                {
+                    self.copy_code(&ctx);
+                }
+                let page = url
+                    .trim_start_matches("https://")
+                    .trim_start_matches("www.");
+                d.text(
+                    x,
+                    y + 100.0,
+                    Align2::LEFT_CENTER,
+                    20.0,
+                    &if self.copied {
+                        format!("Copied  ·  Paste it on {page}")
+                    } else {
+                        format!("Click the code to copy it, then enter it on {page}")
+                    },
+                    0.74,
+                );
+                if d.primary("Open page", d.rect(x, y + 132.0, 288.0, 64.0), true) {
+                    self.open_sign_in_page(&ctx);
+                }
+                if d.secondary(
+                    "cancel",
+                    "Cancel",
+                    d.rect(x + 304.0, y + 132.0, 136.0, 64.0),
+                    true,
+                )
+                .clicked()
+                {
+                    self.session.cancel_sign_in();
+                }
+            }
+        }
+    }
+
+    fn logs_page(&mut self, d: &Draw, games: &[Game]) {
+        let (x, w) = (72.0, 520.0);
+        let mut y = 150.0;
+        for g in games.iter().rev().take(5) {
+            let (open, stop) = self.game_row(d, g, x, y, w, self.shown == Some(Shown::Game(g.id)));
+            if stop {
+                self.session.stop(g.id);
+            } else if open {
+                self.shown = Some(Shown::Game(g.id));
+            }
+            y += 92.0;
+        }
+        let running: Vec<PathBuf> = games.iter().map(|g| g.log.clone()).collect();
+        let earlier = logs::earlier(&running);
+        // A game that just ended stays open as an earlier log.
+        if let Some(Shown::Game(id)) = self.shown
+            && !games.iter().any(|g| g.id == id)
+        {
+            self.shown = earlier.first().map(|p| Shown::Past(p.path.clone()));
+        }
+        if !earlier.is_empty() {
+            y += if games.is_empty() { 0.0 } else { 36.0 };
+            d.text(
+                x + 16.0,
+                y + 12.0,
+                Align2::LEFT_CENTER,
+                20.0,
+                "Earlier logs",
+                0.66,
+            );
+            y += 40.0;
+        }
+        for p in earlier.iter().take(((1040.0 - y) / 60.0).max(0.0) as usize) {
+            self.past_row(d, p, x, y, w);
+            y += 60.0;
+        }
+
+        let (px, pw) = (680.0, d.w - 760.0);
+        d.painter.rect_filled(
+            d.rect(px, 150.0, pw, 866.0),
+            6.0 * d.s,
+            Color32::from_rgb(13, 14, 16).gamma_multiply(d.alpha),
+        );
+        let live = match &self.shown {
+            Some(Shown::Game(id)) => games.iter().find(|g| g.id == *id).map(|g| g.tail.clone()),
+            _ => None,
+        };
+        if let Some(Shown::Past(path)) = &self.shown
+            && self.past.as_ref().is_none_or(|(p, _)| p != path)
+        {
+            let mut tail = Tail::default();
+            tail.read(path);
+            self.past = Some((path.clone(), tail));
+        }
+        d.pixel(
+            if live.is_some() { "Live log" } else { "Log" },
+            px + 36.0,
+            178.0,
+            5.0,
+            false,
+            Color32::WHITE,
+        );
+        if live.is_some() {
+            d.painter
+                .rect_filled(d.rect(px + 230.0, 194.0, 10.0, 10.0), 0.0, d.white(1.0));
+        }
+        let fits = |l: &Line, search: &str| {
+            l.level >= self.level && (search.is_empty() || l.text.to_lowercase().contains(search))
+        };
+        let search = self.search.to_lowercase();
+        let lines: Vec<Line> = match (&live, &self.past) {
+            (Some(tail), _) => tail
+                .lock()
+                .map(|t| {
+                    t.lines
+                        .iter()
+                        .filter(|l| fits(l, &search))
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default(),
+            (None, Some((_, tail))) => tail
+                .lines
+                .iter()
+                .filter(|l| fits(l, &search))
+                .cloned()
+                .collect(),
+            _ => Vec::new(),
+        };
+        let (copy, left) = d.chip("Copy", px + pw - 36.0, 178.0);
+        if copy {
+            let text: Vec<String> = lines
+                .iter()
+                .map(|l| format!("{} {}", l.time, l.text))
+                .collect();
+            d.painter.ctx().copy_text(text.join("\n"));
+        }
+        let level = match self.level {
+            Level::Info => "All",
+            Level::Warning => "Warnings",
+            Level::Error => "Errors",
+        };
+        let (next, left) = d.chip(level, left - 12.0, 178.0);
+        if next {
+            self.level = match self.level {
+                Level::Info => Level::Warning,
+                Level::Warning => Level::Error,
+                Level::Error => Level::Info,
+            };
+        }
+        d.line(px + 36.0, 242.0, pw - 72.0);
+        let field = d.rect(left - 272.0, 178.0, 260.0, 40.0);
+        d.fill(field, 0.07);
+        let size = 20.0 * d.s;
+        let child = |name: &str, rect: Rect| {
+            egui::Ui::new(
+                d.painter.ctx().clone(),
+                d.ui.scope_id().with(name),
+                egui::UiBuilder::new()
+                    .layer_id(d.ui.layer_id())
+                    .max_rect(rect),
+            )
+        };
+        let mut input = child("search", field.shrink2(vec2(14.0, 7.0) * d.s));
+        let edit = egui::TextEdit::singleline(&mut self.search)
+            .hint_text("Search")
+            .frame(egui::Frame::NONE)
+            .font(FontId::proportional(size))
+            .text_color(d.white(1.0))
+            .desired_width(f32::INFINITY);
+        input.add(edit);
+
+        let area = d.rect(px + 36.0, 256.0, pw - 60.0, 736.0);
+        let row = 32.0 * d.s;
+        let mut list = child("lines", area);
+        list.set_clip_rect(area);
+        list.spacing_mut().item_spacing = Vec2::ZERO;
+        let scroll = egui::ScrollArea::both()
+            .id_salt(("log", live.is_some()))
+            .auto_shrink(false)
+            .stick_to_bottom(live.is_some());
+        let mono = FontId::monospace(17.0 * d.s);
+        scroll.show_rows(&mut list, row, lines.len(), |ui, range| {
+            for l in &lines[range] {
+                let color = match l.level {
+                    Level::Info => d.white(0.74),
+                    Level::Warning => WARNING,
+                    Level::Error => ERROR,
+                };
+                let galley = ui
+                    .painter()
+                    .layout_no_wrap(l.text.clone(), mono.clone(), color);
+                let (rect, _) = ui
+                    .allocate_exact_size(vec2(galley.size().x + 130.0 * d.s, row), Sense::hover());
+                ui.painter().text(
+                    rect.left_center(),
+                    Align2::LEFT_CENTER,
+                    &l.time,
+                    mono.clone(),
+                    d.white(0.45),
+                );
+                ui.painter().galley(
+                    pos2(
+                        rect.left() + 120.0 * d.s,
+                        rect.center().y - galley.size().y / 2.0,
+                    ),
+                    galley,
+                    color,
+                );
+            }
+        });
+        if lines.is_empty() {
+            let text = if self.shown.is_none() {
+                "Choose a log on the left"
+            } else {
+                "Nothing here"
+            };
+            d.text(px + 36.0, 290.0, Align2::LEFT_CENTER, 20.0, text, 0.6);
+        }
+    }
+
+    fn past_row(&mut self, d: &Draw, p: &Past, x: f32, y: f32, w: f32) {
+        let rect = d.rect(x, y, w, 60.0);
+        let r = d.button(("past", &p.path), &p.pack, rect, true);
+        if r.hovered() || self.shown == Some(Shown::Past(p.path.clone())) {
+            d.fill(rect, 0.09);
+        }
+        let title = self
+            .packs
+            .iter()
+            .find(|k| k.folder == p.pack)
+            .map_or(p.pack.as_str(), |k| &k.title);
+        let end = d.text(x + 16.0, y + 30.0, Align2::LEFT_CENTER, 20.0, title, 1.0);
+        if p.crashed {
+            d.painter.text(
+                pos2(end.right() + 10.0 * d.s, end.center().y),
+                Align2::LEFT_CENTER,
+                "crashed",
+                FontId::proportional(20.0 * d.s),
+                ERROR,
+            );
+        }
+        d.text(
+            x + w - 16.0,
+            y + 30.0,
+            Align2::RIGHT_CENTER,
+            17.0,
+            &p.when,
+            0.66,
+        );
+        if r.clicked() {
+            self.shown = Some(Shown::Past(p.path.clone()));
+        }
+    }
+
     fn save_shot(&mut self, ctx: &egui::Context) {
         let time = self.started.elapsed().as_secs_f32() - 1.0;
         let Some(shot) = &mut self.shot else { return };
         ctx.request_repaint();
-        let (action, due) = (
-            if time > 0.0 {
-                std::mem::take(&mut shot.action)
-            } else {
-                String::new()
-            },
-            time > shot.delay,
-        );
-        match action.as_str() {
-            "switch" => self.go_to(self.current + 1),
-            "dive" => {
-                self.motion = Motion::Dive {
-                    since: Instant::now(),
+        let due = time > shot.delay;
+        // `first|second`: the second part runs one second before the picture.
+        let (first, second) = shot
+            .action
+            .split_once('|')
+            .map(|(a, b)| (a.to_owned(), b.to_owned()))
+            .unwrap_or((shot.action.clone(), String::new()));
+        let actions = if time > 0.0 && !first.is_empty() {
+            shot.action = format!("|{second}");
+            first
+        } else if time > shot.delay - 1.0 && !second.is_empty() {
+            shot.action.clear();
+            second
+        } else {
+            String::new()
+        };
+        for action in actions.split('+') {
+            match action {
+                "switch" => self.go_to(self.current + 1),
+                "dive" => {
+                    self.motion = Motion::Dive {
+                        since: Instant::now(),
+                    }
                 }
+                "play" => self.play(),
+                "accounts" => self.show_page(Page::Accounts),
+                "logs" => {
+                    let first = self.session.games().first().map(|g| Shown::Game(g.id));
+                    self.show_page(Page::Logs);
+                    self.shown = first;
+                }
+                "games" => self.popup = Popup::Games,
+                "who" => self.popup = Popup::PackAccount,
+                "stop" => self
+                    .session
+                    .games()
+                    .iter()
+                    .for_each(|g| self.session.stop(g.id)),
+                "signin" => self.session.sign_in(),
+                _ => {}
             }
-            "main" => self.main_button(ctx),
-            // Signs in until there is a code, then copies it.
-            "copy" if matches!(self.last_stage, Stage::Code { .. }) => self.copy_code(ctx),
-            "copy" => {
-                if self.last_stage == Stage::SignedOut {
-                    self.main_button(ctx);
-                }
-                if let Some(shot) = &mut self.shot {
-                    shot.action = action;
-                }
-            }
-            _ => {}
         }
         if let Some(Shot { path, .. }) = self.shot.take_if(|_| due) {
             let close = ctx.clone();

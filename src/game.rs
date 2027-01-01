@@ -1,7 +1,7 @@
 //! Downloads Minecraft, Java and Fabric and starts the game.
 use crate::{
     account::Account,
-    net::{File, Result, download, get_json, get_text},
+    net::{File, Progress, Result, download, get_json, get_text},
 };
 use serde_json::Value;
 use std::{
@@ -14,7 +14,7 @@ use std::{
 
 const VERSIONS: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const JAVA: &str = "https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json";
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub fn root() -> PathBuf {
     PathBuf::from(std::env::var_os("APPDATA").expect("APPDATA is set on Windows")).join("Loom")
@@ -171,13 +171,13 @@ fn libraries(fabric: &Value, vanilla: &Value, dir: &Path) -> Result<Vec<File>> {
 
 /// Loads a JSON file from disk, or downloads it first.
 fn cached(entry: &Value, path: PathBuf) -> Result<Value> {
-    download(&[file(entry, path.clone())?], &|_, _| ())?;
+    download(&[file(entry, path.clone())?], &|_, _| true)?;
     let bytes = fs::read(&path).map_err(|e| e.to_string())?;
     serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Downloads everything for `version` with the newest stable Fabric. Files that are already there are kept.
-pub fn prepare(version: &str, progress: &(dyn Fn(u64, u64) + Sync)) -> Result<Ready> {
+pub fn prepare(version: &str, progress: &Progress) -> Result<Ready> {
     let root = root();
     let manifest = get_json(VERSIONS)?;
     let entry = manifest["versions"]
@@ -285,10 +285,11 @@ fn fill(argument: &str, values: &dyn Fn(&str) -> String) -> String {
     out + rest
 }
 
-pub fn start(ready: &Ready, account: &Account, pack: &str) -> Result<Child> {
-    let (root, dir) = (root(), pack_dir(pack));
+/// Starts the game in `dir`. Everything it prints goes to `log`, which stays open as long as the game runs.
+pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path) -> Result<Child> {
+    let root = root();
     let natives = root.join("natives").join(&ready.version);
-    fs::create_dir_all(&dir)
+    fs::create_dir_all(dir)
         .and_then(|()| fs::create_dir_all(&natives))
         .map_err(|e| format!("Could not create the pack folder: {e}"))?;
     let classpath = std::env::join_paths(&ready.classpath)
@@ -310,14 +311,14 @@ pub fn start(ready: &Ready, account: &Account, pack: &str) -> Result<Child> {
         "classpath" => classpath.clone(),
         _ => String::new(),
     };
-    let output = fs::File::create(dir.join("loom-output.log"))
-        .map_err(|e| format!("Could not write the log: {e}"))?;
+    let output = fs::File::create(log).map_err(|e| format!("Could not write the log: {e}"))?;
     let errors = output.try_clone().map_err(|e| e.to_string())?;
     Command::new(&ready.java)
         .args(ready.jvm.iter().map(|a| fill(a, &values)))
+        .args(["-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8"])
         .arg(&ready.main_class)
         .args(ready.game.iter().map(|a| fill(a, &values)))
-        .current_dir(&dir)
+        .current_dir(dir)
         .stdout(output)
         .stderr(errors)
         .creation_flags(CREATE_NO_WINDOW)
