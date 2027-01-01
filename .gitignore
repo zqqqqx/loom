@@ -1,3 +1,4 @@
 # Contains textures and fonts that belong to Mojang: never publish.
 /mockups/
 /target/
+/.cargo/
