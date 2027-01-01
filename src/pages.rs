@@ -168,21 +168,28 @@ impl App {
 
     pub fn open_mrpack(&mut self, ctx: &egui::Context, path: PathBuf) {
         match crate::import::mrpack(&path) {
-            Ok(source) => {
+            Ok(source) => self.start_from_file(ctx, source),
+            Err(e) => {
                 self.start_draft(ctx, None);
                 if let Some(d) = &mut self.draft {
-                    d.version.clone_from(&source.version);
-                    d.sources.push(source);
-                    d.from = Some(d.sources.len() - 1);
+                    d.plan = Some(Err(e));
                 }
-                self.replan(ctx);
             }
-            Err(e) => self.inside.message = e,
         }
+    }
+    pub fn start_from_file(&mut self, ctx: &egui::Context, source: Source) {
+        self.start_draft(ctx, None);
+        if let Some(d) = &mut self.draft {
+            d.version.clone_from(&source.version);
+            d.sources.push(source);
+            d.from = Some(d.sources.len() - 1);
+        }
+        self.replan(ctx);
     }
 
     /// Takes results from the background.
     pub fn collect(&mut self, ctx: &egui::Context) {
+        self.collect_sharing(ctx);
         if let Some(Ok(meta)) = Task::poll(&mut self.loading_meta) {
             self.meta = meta;
             if let Some(d) = &mut self.draft
@@ -324,7 +331,7 @@ impl App {
                 let text = if total > 0 { format!("{} of {} MB", done >> 20, total >> 20) } else { "Copying your settings".into() };
                 d.text(x + 24.0, 380.0, Align2::LEFT_CENTER, 17.0, &text, 0.66);
             }
-            _ if from.is_none() => {
+            (None, _) if from.is_none() => {
                 d.strong(x + 24.0, 348.0, "An empty pack with Fabric");
                 let text = if sources > 0 {
                     if self.packs.is_empty() { "To bring a pack from another launcher, choose it under Start from" } else { "Or start from one of your packs and keep everything you set up" }
@@ -409,8 +416,11 @@ impl App {
         if d.secondary("mrpack", "Open .mrpack", d.rect(x + 276.0, 952.0, 172.0, 64.0), !busy).clicked() {
             self.pick(&ctx, "Modpack", &["mrpack"]);
         }
+        if d.secondary("modpacks", "Find modpacks", d.rect(x + 464.0, 952.0, 190.0, 64.0), !busy).clicked() {
+            return self.open_finder();
+        }
         if from.is_some() {
-            d.text(x + 472.0, 984.0, Align2::LEFT_CENTER, 17.0, "The original stays as it is", 0.66);
+            d.text(x + 678.0, 984.0, Align2::LEFT_CENTER, 17.0, "The original stays as it is", 0.66);
         }
     }
 
@@ -744,6 +754,9 @@ impl App {
             }
         }
         d.short_text(x, 866.0, 20.0, &self.inside.message.clone(), w, 0.74);
+        if d.primary("Share", d.rect(x + w - 200.0, 952.0, 200.0, 56.0), self.inside.working.is_none()) {
+            return self.open_share();
+        }
         let running = self.session.games().iter().any(|g| g.pack.folder == folder);
         let label = if self.inside.sure { "Really delete" } else { "Delete pack" };
         if d.secondary("delete", label, d.rect(x, 952.0, 180.0, 56.0), !running && self.inside.working.is_none()).clicked() {
@@ -901,7 +914,7 @@ impl App {
     }
 
     /// The picture of a mod, or its first letter.
-    fn icon(&mut self, d: &Draw, url: &str, title: &str, x: f32, y: f32, size: f32) {
+    pub fn icon(&mut self, d: &Draw, url: &str, title: &str, x: f32, y: f32, size: f32) {
         let texture = self.icons.get(d.painter.ctx(), url);
         d.face(texture, title, x, y, size);
     }

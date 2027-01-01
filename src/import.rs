@@ -11,6 +11,7 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 fn roaming() -> Option<PathBuf> {
@@ -105,7 +106,7 @@ pub fn launchers() -> Vec<Source> {
     [norisk(&roaming), modrinth_app(&roaming), labymod(&roaming)].concat()
 }
 
-const ALLOWED: [&str; 4] = ["https://cdn.modrinth.com/", "https://github.com/", "https://raw.githubusercontent.com/", "https://gitlab.com/"];
+pub const ALLOWED: [&str; 4] = ["https://cdn.modrinth.com/", "https://github.com/", "https://raw.githubusercontent.com/", "https://gitlab.com/"];
 
 /// Reads a `.mrpack`. Its extra files are unpacked to a temporary folder that acts as the game folder.
 pub fn mrpack(path: &Path) -> Result<Source> {
@@ -118,7 +119,9 @@ pub fn mrpack(path: &Path) -> Result<Source> {
     if index["dependencies"]["fabric-loader"].is_null() {
         return Err("Loom only supports Fabric, and this modpack needs another loader.".into());
     }
-    let dir = game::root().join("import").join(crate::logs::stamp());
+    // Two files opened in the same second must not share a folder.
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    let dir = game::root().join("import").join(format!("{}-{}", crate::logs::stamp(), COUNT.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir_all(&dir).map_err(|e| broken(&e))?;
     for layer in ["overrides/", "client-overrides/"] {
         for i in 0..zip.len() {
@@ -224,6 +227,8 @@ mod tests {
         let fine = mrpack(&pack(&index("mods/a.jar.disabled", good), "overrides/config/c.json")).unwrap();
         assert_eq!((fine.items[0].file.as_str(), fine.items[0].on), ("a.jar", false));
         assert!(fine.dir.join("config/c.json").exists());
+        let again = mrpack(&pack(&index("mods/a.jar", good), "overrides/b4")).unwrap();
+        assert_ne!(again.dir, fine.dir);
         fs::remove_dir_all(fine.dir).unwrap();
     }
 }

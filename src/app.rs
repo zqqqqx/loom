@@ -45,6 +45,8 @@ pub enum Page {
     New,
     Pack,
     Islands,
+    Share,
+    Modpacks,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub enum Popup {
@@ -114,6 +116,8 @@ pub struct App {
     search: String,
     /// Games that already had their dive.
     dived: HashSet<u64>,
+    pub share: crate::sharing::Share,
+    pub finder: crate::sharing::Finder,
     /// Input that a test plays back, one entry per frame.
     events: std::collections::VecDeque<Vec<egui::Event>>,
     faces: HashMap<String, TextureHandle>,
@@ -170,6 +174,12 @@ fn minutes(since: Instant) -> String {
     }
 }
 
+/// Opens the folder with this file selected.
+pub fn show_file(path: &std::path::Path) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+}
+
 /// Opens a web page or file with the program Windows uses for it.
 pub fn open(target: impl AsRef<std::ffi::OsStr>) {
     let _ = std::process::Command::new("explorer").arg(target).spawn();
@@ -192,6 +202,8 @@ fn load_fonts(ctx: &egui::Context) {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<Shot>) -> Self {
         load_fonts(&cc.egui_ctx);
+        // Unpacked modpack files from last time.
+        let _ = std::fs::remove_dir_all(game::root().join("import"));
         let ctx = cc.egui_ctx.clone();
         let loading = Task::run(&cc.egui_ctx, crate::pages::load_meta);
         let gpu = cc.wgpu_render_state.as_ref().expect("wgpu backend");
@@ -218,6 +230,8 @@ impl App {
             level: Level::Info,
             search: String::new(),
             dived: HashSet::new(),
+            share: Default::default(),
+            finder: Default::default(),
             events: Default::default(),
             faces: HashMap::new(),
             thumbs: Vec::new(),
@@ -408,7 +422,7 @@ impl eframe::App for App {
         let island = self.island(self.current);
         let (mut title, mut shown, mut interface, mut dark) = (1.0, self.current, 1.0, 0.0);
         let id = ui.scope_id();
-        let mut view = if self.config.shelf && self.page != Page::New {
+        let mut view = if self.config.shelf && !matches!(self.page, Page::New | Page::Modpacks) {
             let all: Vec<usize> = (0..self.packs.len()).map(|i| self.island(i)).collect();
             View::shelf(&all, ctx.animate_value_with_time(id.with("shelf"), self.current as f32, 0.3))
         } else {
@@ -451,7 +465,7 @@ impl eframe::App for App {
             front.frame = build(done as f32 / total as f32);
         }
         // A new pack's island grows while its parts come together.
-        if self.page == Page::New {
+        if matches!(self.page, Page::New | Page::Modpacks) {
             let part = ctx.animate_value_with_time(id.with("draft"), self.draft_progress(), 0.7);
             view = View::building(self.draft.as_ref().map_or(0, |d| d.island), build(part));
         }
@@ -506,6 +520,8 @@ impl eframe::App for App {
             Page::New => self.new_page(&d),
             Page::Pack => self.pack_page(&d),
             Page::Islands => self.islands_page(&d),
+            Page::Share => self.share_page(&d),
+            Page::Modpacks => self.modpacks_page(&d),
         }
         d.alpha = interface;
         self.popups(&d, &games);
@@ -525,8 +541,12 @@ impl App {
         let home = self.page == Page::Home;
         if !home {
             d.strokes(&[(60.0, 47.0), (52.0, 56.0), (60.0, 65.0)], 1.0);
-            if d.button("back", "Back", d.rect(36.0, 28.0, 156.0, 56.0), !self.packs.is_empty()).clicked() {
-                self.show_page(Page::Home);
+            if d.button("back", "Back", d.rect(36.0, 28.0, 156.0, 56.0), !self.packs.is_empty() || self.page == Page::Modpacks).clicked() {
+                self.show_page(match self.page {
+                    Page::Modpacks => Page::New,
+                    Page::Share | Page::Islands => Page::Pack,
+                    _ => Page::Home,
+                });
             }
         }
         d.pixel("LOOM", if home { 48.0 } else { 84.0 }, 40.0, 4.0, false, Color32::WHITE);
@@ -1082,7 +1102,7 @@ impl App {
                 "settings" => self.tab = Tab::Settings,
                 "islands" => self.show_page(Page::Islands),
                 "import" => {
-                    let from = std::env::var("LOOM_FROM").unwrap_or("NoRisk|Fabric 26.3".into());
+                    let from = std::env::var("LOOM_FROM").unwrap_or("NoRisk|Test".into());
                     self.start_draft(ctx, from.split_once('|'));
                 }
                 // Waits until the plan is ready.
@@ -1092,6 +1112,9 @@ impl App {
                         shot.action = "create".into();
                     }
                 }
+                "share" => self.open_share(),
+                "save" => self.save_share(ctx, std::env::var_os("LOOM_FILE").map(Into::into)),
+                "modpacks" => self.open_finder(),
                 "one" => self.config.shelf = false,
                 "file" => self.take_file(ctx, std::env::var("LOOM_FILE").unwrap_or_default().into()),
                 "logs" => {

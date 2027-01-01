@@ -3,6 +3,7 @@ mod account;
 mod app;
 mod blocks;
 mod draw;
+mod export;
 mod game;
 mod games;
 mod headless;
@@ -16,6 +17,7 @@ mod packs;
 mod pages;
 mod scene;
 mod session;
+mod sharing;
 mod task;
 
 fn main() -> eframe::Result {

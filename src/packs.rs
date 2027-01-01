@@ -103,6 +103,10 @@ fn cache(item: &Item) -> PathBuf {
 fn on_disk(dir: &Path, item: &Item, on: bool) -> PathBuf {
     dir.join(item.kind.folder()).join(if on { item.file.clone() } else { format!("{}.disabled", item.file) })
 }
+/// Where the file of an item is right now.
+pub fn find_file(dir: &Path, item: &Item) -> Option<PathBuf> {
+    [on_disk(dir, item, item.on), on_disk(dir, item, !item.on), cache(item)].into_iter().find(|p| p.exists())
+}
 fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
 }

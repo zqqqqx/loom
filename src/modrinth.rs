@@ -71,6 +71,8 @@ pub struct Version {
     pub version_type: String,
     #[serde(default)]
     pub date_published: String,
+    #[serde(default)]
+    pub game_versions: Vec<String>,
     pub files: Vec<RemoteFile>,
     #[serde(default)]
     pub dependencies: Vec<Dependency>,
@@ -97,13 +99,21 @@ fn post<T: DeserializeOwned>(path: &str, body: &Value) -> Result<T> {
 }
 
 pub fn search(kind: Kind, text: &str, minecraft: &str) -> Result<Vec<Hit>> {
-    #[derive(Deserialize)]
-    struct Answer {
-        hits: Vec<Hit>,
-    }
     let mut facets = vec![json!([format!("project_type:{}", kind.project_type())]), json!([format!("versions:{minecraft}")])];
     if kind == Kind::Mod {
         facets.push(json!(["categories:fabric"]));
+    }
+    find(text, facets)
+}
+/// Fabric modpacks for one of these Minecraft versions.
+pub fn search_modpacks(text: &str, minecraft: &[String]) -> Result<Vec<Hit>> {
+    let versions: Vec<String> = minecraft.iter().map(|v| format!("versions:{v}")).collect();
+    find(text, vec![json!(["project_type:modpack"]), json!(["categories:fabric"]), json!(versions)])
+}
+fn find(text: &str, facets: Vec<Value>) -> Result<Vec<Hit>> {
+    #[derive(Deserialize)]
+    struct Answer {
+        hits: Vec<Hit>,
     }
     let index = if text.is_empty() { "downloads" } else { "relevance" };
     let answer: Answer = get("search", &[("query", text), ("limit", "20"), ("index", index), ("facets", &Value::from(facets).to_string())])?;
@@ -120,6 +130,17 @@ pub fn versions(kind: Kind, project: &str, minecraft: &str) -> Result<Vec<Versio
     let mut list: Vec<Version> = get(&format!("project/{project}/version"), &query)?;
     list.sort_by(|a, b| b.date_published.cmp(&a.date_published));
     Ok(list)
+}
+
+/// The modpack version for the newest Minecraft version. `minecraft` starts with the newest.
+pub fn newest_modpack(project: &str, minecraft: &[String]) -> Result<Version> {
+    let list: Vec<Version> = get(&format!("project/{project}/version"), &[("loaders", r#"["fabric"]"#), ("include_changelog", "false")])?;
+    best_modpack(list, minecraft).ok_or("This modpack is not made for Fabric".into())
+}
+fn best_modpack(list: Vec<Version>, minecraft: &[String]) -> Option<Version> {
+    let age = |v: &Version| minecraft.iter().position(|m| v.game_versions.contains(m)).unwrap_or(usize::MAX);
+    // Finished versions before test versions, then the latest.
+    list.into_iter().min_by(|a, b| (age(a), a.version_type != "release").cmp(&(age(b), b.version_type != "release")).then(b.date_published.cmp(&a.date_published)))
 }
 
 pub fn projects(ids: &[String]) -> Result<Vec<Project>> {
@@ -157,4 +178,18 @@ pub fn in_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync)
     let mut out = out.into_inner().unwrap();
     out.sort_by_key(|(i, _)| *i);
     out.into_iter().map(|(_, r)| r).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_modpack_for_the_newest_game_wins_even_if_an_older_one_was_updated_later() {
+        let v = |id: &str, game: &str, kind: &str, date: &str| -> Version {
+            serde_json::from_value(json!({"id": id, "project_id": "p", "version_number": "1", "version_type": kind, "date_published": date, "game_versions": [game], "files": []})).unwrap()
+        };
+        let list = vec![v("old", "26.3", "release", "3"), v("new", "26.4.1", "release", "1"), v("newer", "26.4.1", "release", "2"), v("test", "26.4.1", "beta", "4")];
+        assert_eq!(best_modpack(list, &["26.4.1".into(), "26.3".into()]).unwrap().id, "newer");
+    }
 }
