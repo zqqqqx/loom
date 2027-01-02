@@ -373,10 +373,14 @@ impl App {
     }
 
     pub fn play(&mut self) {
+        self.play_at(None);
+    }
+    /// Starts the pack and goes straight to a world or server.
+    pub fn play_at(&mut self, join: Option<crate::worlds::Join>) {
         match self.account() {
             Some(a) if !a.expired() => {
                 let Some((folder, p)) = self.packs.get(self.current) else { return };
-                let pack = Pack { title: p.title.clone(), folder: folder.clone(), version: p.version.clone(), island: self.island(self.current), memory: p.memory, plain: p.plain };
+                let pack = Pack { title: p.title.clone(), folder: folder.clone(), version: p.version.clone(), island: self.island(self.current), memory: p.memory, plain: p.plain, join };
                 self.session.play(&pack, &a);
             }
             _ => self.session.sign_in(),
@@ -1181,6 +1185,12 @@ impl App {
                 "pack" => self.open_pack(ctx),
                 "settings" => self.tab = Tab::Settings,
                 "client" => self.tab = Tab::Client,
+                "join" => {
+                    let world = crate::worlds::places(&crate::game::pack_dir(self.folder())).first_world();
+                    self.play_at(world);
+                }
+                "worlds" => self.tab = Tab::Worlds,
+                "pictures" => self.tab = Tab::Pictures,
                 "islands" => self.show_page(Page::Islands),
                 "import" => {
                     let from = std::env::var("LOOM_FROM").unwrap_or("NoRisk|Test".into());

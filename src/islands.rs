@@ -320,7 +320,7 @@ pub fn build(own: &[String]) -> (Vec<Instance>, Vec<Island>, Textures) {
 }
 
 /// The parts of Minecraft's NBT format that schematics use.
-enum Nbt {
+pub enum Nbt {
     Number(i64),
     Bytes(Vec<u8>),
     Longs(Vec<u64>),
@@ -391,17 +391,25 @@ impl Reader<'_> {
     }
 }
 
+/// Reads a file of the game that is already unpacked. The outermost part has a name nobody needs.
+pub fn nbt(bytes: &[u8]) -> Option<Nbt> {
+    let mut reader = Reader(bytes);
+    let kind = reader.take(1)?[0];
+    reader.text()?;
+    reader.value(kind, 0)
+}
+
 impl Nbt {
-    fn get(&self, key: &str) -> Option<&Self> {
+    pub fn get(&self, key: &str) -> Option<&Self> {
         if let Self::Map(m) = self { m.get(key) } else { None }
     }
-    fn number(&self) -> Option<i64> {
+    pub fn number(&self) -> Option<i64> {
         if let Self::Number(n) = self { Some(*n) } else { None }
     }
-    fn text(&self) -> Option<&str> {
+    pub fn text(&self) -> Option<&str> {
         if let Self::Text(t) = self { Some(t) } else { None }
     }
-    fn list(&self) -> Option<&[Self]> {
+    pub fn list(&self) -> Option<&[Self]> {
         if let Self::List(l) = self { Some(l) } else { None }
     }
 }

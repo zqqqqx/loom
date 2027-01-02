@@ -261,7 +261,7 @@ impl Session {
         let log = games::new_log(&pack.folder, number).map_err(plain)?;
         fs::create_dir_all(&dir).and_then(|()| fs::write(dir.join("loom-run.txt"), log.to_string_lossy().as_bytes())).map_err(|e| plain(format!("Could not write to the pack folder: {e}")))?;
         let client = if pack.plain { None } else { self.client(id, pack).map_err(plain)? };
-        let mut child = game::start(&ready, &account, &dir, &log, pack.memory, client.as_ref()).map_err(plain)?;
+        let mut child = game::start(&ready, &account, &dir, &log, pack.memory, client.as_ref(), pack.join.as_ref()).map_err(plain)?;
         let mut tail = Arc::default();
         self.update(id, |g| {
             g.log = log.clone();
@@ -400,7 +400,7 @@ fn cut_face(skin: &image::RgbaImage) -> Option<Face> {
 }
 
 /// Puts a picture of this pack into the clipboard. Other files are none of a game's business.
-fn copy(path: &std::path::Path, folder: &std::path::Path) -> Result<(), String> {
+pub fn copy(path: &std::path::Path, folder: &std::path::Path) -> Result<(), String> {
     let text = |e: std::io::Error| e.to_string();
     if !path.canonicalize().map_err(text)?.starts_with(folder.canonicalize().map_err(text)?) {
         return Err("not in this pack".into());

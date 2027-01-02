@@ -204,7 +204,7 @@ pub struct Client {
     pub bridge: String,
 }
 
-pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u32, client: Option<&Client>) -> Result<Child> {
+pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u32, client: Option<&Client>, join: Option<&crate::worlds::Join>) -> Result<Child> {
     let root = root();
     let natives = root.join("natives").join(&ready.version);
     fs::create_dir_all(dir).and_then(|()| fs::create_dir_all(&natives)).map_err(|e| format!("Could not create the pack folder: {e}"))?;
@@ -235,6 +235,7 @@ pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u
         .envs(client.iter().map(|c| ("LOOM_BRIDGE", &c.bridge)))
         .arg(&ready.main_class)
         .args(ready.game.iter().map(|a| fill(a, &values)))
+        .args(join.iter().flat_map(|j| j.args()))
         .current_dir(dir)
         .stdout(output)
         .stderr(errors)

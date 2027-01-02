@@ -68,6 +68,8 @@ impl Draft {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
     Items(Kind),
+    Worlds,
+    Pictures,
     Client,
     Settings,
 }
@@ -98,6 +100,8 @@ pub struct Inside {
     pub before: Option<crate::client::Settings>,
     fast_open: bool,
     pub scroll: f32,
+    pub places: Option<crate::worlds::Places>,
+    pub looking: Option<Task<crate::worlds::Places>>,
     take: Option<Take>,
     copy_from: usize,
     sources: Vec<Source>,
@@ -463,7 +467,7 @@ impl App {
         d.short_pixel(&pack.title, x, 136.0, 8.0, w, false);
         let mut tx = x;
         for (tab, label) in
-            [(Tab::Items(Kind::Mod), "Mods"), (Tab::Items(Kind::ResourcePack), "Resource packs"), (Tab::Items(Kind::Shader), "Shaders"), (Tab::Client, "Client"), (Tab::Settings, "Settings")]
+            [(Tab::Items(Kind::Mod), "Mods"), (Tab::Items(Kind::ResourcePack), "Resource packs"), (Tab::Items(Kind::Shader), "Shaders"), (Tab::Worlds, "Worlds"), (Tab::Pictures, "Screenshots"), (Tab::Client, "Client"), (Tab::Settings, "Settings")]
         {
             let tw = d.text_width(20.0, label);
             let on = self.tab == tab;
@@ -474,6 +478,8 @@ impl App {
                 self.inside.asked.clear();
                 self.inside.typed = Some(Instant::now());
                 self.inside.sure = false;
+                self.inside.places = None;
+                self.inside.message.clear();
             }
             d.text(tx, 250.0, Align2::LEFT_CENTER, 20.0, label, if on { 1.0 } else { 0.66 });
             if on {
@@ -483,6 +489,8 @@ impl App {
         }
         match self.tab {
             Tab::Items(kind) => self.items_tab(d, &ctx, &pack, kind, x, w),
+            Tab::Worlds => self.worlds_tab(d, x, w),
+            Tab::Pictures => self.pictures_tab(d, x, w),
             Tab::Client => self.client_tab(d, &pack, x, w),
             Tab::Settings => self.settings_tab(d, &ctx, &pack, x, w),
         }

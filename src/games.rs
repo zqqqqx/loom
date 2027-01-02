@@ -29,6 +29,8 @@ pub struct Pack {
     pub memory: u32,
     /// Without Loom's own mod.
     pub plain: bool,
+    /// Where to go right after the start.
+    pub join: Option<crate::worlds::Join>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
