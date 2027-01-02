@@ -52,7 +52,7 @@ final class FightTest {
 		s.run(mc -> {
 			on("totems", "crosshair", "hit", "hitbox", "reach", "combo", "freelook");
 			Options.get("hit.color").set(0xFF7FE3E0L);
-			Options.get("hitbox.players").set(0);
+			on("hitbox.on.animals", "hitbox.on.monsters", "hitbox.on.items");
 		});
 		command("execute as @a at @s run tp @s ~ ~ ~ 0 10");
 		command("execute at @a run summon husk ~ ~ ~2.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,attributes:[{id:\"max_health\",base:200}],Health:200}");
@@ -60,6 +60,19 @@ final class FightTest {
 		command("give @a totem_of_undying 2");
 		s.test.waitTicks(20);
 		s.real("before");
+		check(s.ask(mc -> {
+			var husk = java.util.stream.StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false).filter(e -> e instanceof net.minecraft.world.entity.monster.Enemy).findFirst().orElseThrow();
+			var box = husk.getBoundingBox();
+			boolean all = Look.boxed(husk) && Look.reaches(mc.player, box) && !Look.reaches(mc.player, box.move(0, 0, 1.5));
+			Options.get("hitbox.on.monsters").set(0);
+			return all && !Look.boxed(husk) && Look.boxed(mc.player);
+		}), "hitboxes know who is in reach and whom they are for");
+		s.run(mc -> Options.get("hitbox.on.monsters").set(1));
+		command("execute as @e[type=husk] at @s run tp @s ~ ~ ~2");
+		s.test.waitTicks(5);
+		s.real("far");
+		command("execute as @e[type=husk] at @s run tp @s ~ ~ ~-2");
+		s.test.waitTicks(5);
 		for (int i = 0; i < 3; i++) {
 			s.in.pressKey(o -> o.keyAttack);
 			s.test.waitTicks(i < 2 ? 14 : 4);
@@ -158,11 +171,6 @@ final class FightTest {
 		s.test.waitTicks(5);
 		s.shot("found");
 		s.in.pressKey(InputConstants.KEY_ESCAPE);
-		// PvP, then Hits, then the crosshair with its picture.
-		s.click(500, 170 + 128 + 2 * 72 + 36);
-		s.click(1070, 329);
-		s.click(900, 402);
-		s.test.waitTicks(12);
-		s.shot("menu-pvp");
+
 	}
 }

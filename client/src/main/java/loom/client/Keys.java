@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 /** Keys and mouse buttons as one number: mouse buttons start at 1000. */
 public final class Keys {
 	public static final int MOUSE = 1000, NONE = 0;
-	private static final Option MENU = Options.get("menu.key"), ZOOM = Options.get("zoom.key");
+	private static final Option MENU = Options.get("menu.key"), ZOOM = Options.get("zoom.key"), BLUR = Options.get("motion.key");
 	private static final boolean[] DOWN = new boolean[MOUSE + 32];
 	private static final long[][] CLICKS = new long[2][32];
 	private static final int[] NEXT = new int[2];
@@ -26,6 +26,10 @@ public final class Keys {
 		if (code == MOUSE + InputConstants.MOUSE_BUTTON_LEFT) click(0);
 		if (code == MOUSE + InputConstants.MOUSE_BUTTON_RIGHT) click(1);
 		if (Minecraft.getInstance().gui.screen() == null) Freelook.press(code);
+		if (code == (int) BLUR.get() && Minecraft.getInstance().gui.screen() == null) {
+			Options.get("motion").turn(1);
+			Options.save();
+		}
 		if (code == (int) MENU.get()) Loom.toggleMenu();
 		else if (Minecraft.getInstance().gui.screen() == null && !Slots.press(code) && !Points.press(code)) Shortcuts.press(code);
 	}

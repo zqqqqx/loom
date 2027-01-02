@@ -61,6 +61,9 @@ public final class Bridge {
 		if (m.has("settings")) Minecraft.getInstance().execute(Options::load);
 	}
 
+	public static boolean open() {
+		return out != null;
+	}
 	public static boolean send(String what, Object value) {
 		var to = out;
 		if (to == null) return false;

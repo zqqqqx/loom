@@ -21,8 +21,7 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** All settings, and the file they are kept in. */
 public final class Options {
-	public record Group(String name, List<Option> options) { }
-	public record Module(Option option, String text, List<Group> groups) { }
+	public record Module(Option option, String text, List<Option> options) { }
 
 	public static final List<Module> MODULES = new ArrayList<>();
 	public static final Map<String, Option> ALL = new LinkedHashMap<>();
@@ -70,15 +69,9 @@ public final class Options {
 	private static void readModule(JsonObject m) {
 		String name = m.get("name").getAsString();
 		Option own = add(new Option(m.get("id").getAsString(), name, "", "", Option.Type.TOGGLE), 1, null);
-		List<Group> groups = new ArrayList<>();
-		for (JsonElement g : m.getAsJsonArray("groups")) {
-			String group = g.getAsJsonObject().get("name").getAsString();
-			List<Option> list = new ArrayList<>();
-			String where = name.equals(group) ? name : name + "  >  " + group;
-			for (JsonElement o : g.getAsJsonObject().getAsJsonArray("options")) list.add(read(o.getAsJsonObject(), where, own));
-			groups.add(new Group(group, list));
-		}
-		MODULES.add(new Module(own, m.get("text").getAsString(), groups));
+		List<Option> list = new ArrayList<>();
+		for (JsonElement o : m.getAsJsonArray("options")) list.add(read(o.getAsJsonObject(), name, own));
+		MODULES.add(new Module(own, m.get("text").getAsString(), list));
 	}
 	private static Option read(JsonObject o, String where, Option parent) {
 		Option.Type type = o.has("type") ? Option.Type.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT)) : o.has("min") ? Option.Type.NUMBER : Option.Type.TOGGLE;
@@ -94,8 +87,25 @@ public final class Options {
 		if (o.has("unit")) out.unit = o.get("unit").getAsString();
 		if (o.has("choices")) out.choices = o.getAsJsonArray("choices").asList().stream().map(JsonElement::getAsString).toList();
 		add(out, o.has("value") ? o.get("value").getAsDouble() : o.has("on") && o.get("on").getAsBoolean() ? 1 : 0, parent);
-		if (o.has("options")) for (JsonElement c : o.getAsJsonArray("options")) read(c.getAsJsonObject(), where, out);
+		out.quick = o.has("quick");
+		if (o.has("options")) for (JsonElement c : o.getAsJsonArray("options")) read(c.getAsJsonObject(), where + ", " + out.name, out);
+		if (o.has("styles")) for (JsonElement s : o.getAsJsonArray("styles")) out.styles.add(new Option.Style(s.getAsJsonObject().get("name").getAsString(), values(s.getAsJsonObject())));
 		return out;
+	}
+	static Map<Option, Double> values(JsonObject o) {
+		Map<Option, Double> all = new LinkedHashMap<>();
+		o.getAsJsonObject("values").entrySet().forEach(e -> all.put(get(e.getKey()), e.getValue().getAsDouble()));
+		return all;
+	}
+	/** Draws something as if these values were set. */
+	public static void as(Map<Option, Double> values, Runnable draw) {
+		Map<Option, Double> before = new LinkedHashMap<>();
+		values.forEach((o, v) -> before.put(o, o.look(v)));
+		try {
+			draw.run();
+		} finally {
+			before.forEach(Option::look);
+		}
 	}
 	private static Option add(Option o, double value, Option parent) {
 		o.parent = parent;
@@ -104,6 +114,8 @@ public final class Options {
 		if (ALL.put(o.id, o) != null) throw new IllegalStateException("Twice: " + o.id);
 		loading = true;
 		o.set(value);
+		// Rounded to its steps, so that both are really the same number.
+		o.usual = o.get();
 		loading = false;
 		return o;
 	}

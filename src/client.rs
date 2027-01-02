@@ -59,8 +59,7 @@ fn feature(v: &'static Value, usual: bool) -> Feature {
 }
 /// Modules with the features one can switch. Details are set in the game.
 pub fn modules() -> Vec<Module> {
-    let list = |v: &'static Value| v.as_array().into_iter().flatten();
-    let features = |m: &'static Value| list(&m["groups"]).flat_map(move |g| list(&g["options"])).map(|o| feature(o, o["on"] == true)).collect();
+    let features = |m: &'static Value| list(&m["options"]).map(|o| feature(o, o["on"] == true)).collect();
     list(&OPTIONS).filter(|m| m["id"] != "menu").map(|m| Module { feature: feature(m, true), text: m["text"].as_str().unwrap_or_default(), features: features(m) }).collect()
 }
 
@@ -117,19 +116,43 @@ impl Settings {
             self.values.insert(f.id.into(), f64::from(u8::from(on)))
         };
     }
-    /// Switches features like the setup says. Their details, places and texts stay.
-    pub fn start_from(&mut self, setup: &[&str]) {
-        for m in modules() {
-            self.switch(&m.feature, true);
-            for f in &m.features {
-                self.switch(f, f.usual || setup.contains(&f.id));
+    /// Sets looks, switches and places like the setup says. Keys, chat and comfort stay, the same as in the mod.
+    pub fn start_from(&mut self, setup: &Value) {
+        for m in list(&OPTIONS) {
+            let module = m["id"].as_str().unwrap_or_default();
+            if module != "menu" {
+                self.values.remove(module);
             }
+            for o in list(&m["options"]) {
+                self.reset(o, module);
+            }
+        }
+        for (id, v) in setup["values"].as_object().into_iter().flatten() {
+            self.values.insert(id.clone(), v.as_f64().unwrap_or_default());
+        }
+        self.places = serde_json::from_value(setup["places"].clone()).unwrap_or_default();
+    }
+    fn reset(&mut self, option: &Value, module: &str) {
+        let id = option["id"].as_str().unwrap_or_default();
+        let kept = matches!(option["type"].as_str(), Some("key" | "text" | "macro" | "button" | "many"));
+        if !kept && (!matches!(module, "chat" | "tools") || id == "points") && !id.starts_with("menu") {
+            self.values.remove(id);
+        }
+        for o in list(&option["options"]) {
+            self.reset(o, module);
         }
     }
 }
 
-/// Places to start from. Each says what is on besides the standard.
-pub const SETUPS: [(&str, &[&str]); 3] = [("Clean", &[]), ("PvP", &["keys", "totems", "fire", "shield"]), ("Survival", &["points", "lock"])];
+/// Ready-made looks, the same as in the game. Each says what differs from the standard.
+pub static SETUPS: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("../client/src/main/resources/setups.json")).expect("checked by a test"));
+pub fn list(v: &Value) -> impl DoubleEndedIterator<Item = &Value> {
+    v.as_array().into_iter().flatten()
+}
+/// Where setups the player saved are kept, for all packs.
+pub fn setups_file() -> PathBuf {
+    game::root().join("setups.json")
+}
 
 /// Settings of another client that fit into Loom's modules, and the name of that client.
 pub fn find(source: &Source) -> Option<(&'static str, Settings)> {
@@ -354,13 +377,15 @@ mod tests {
     }
 
     #[test]
-    fn a_setup_changes_only_switches() {
+    fn a_setup_leaves_keys_and_chat_alone() {
         let mut s: Settings = serde_json::from_value(json!({ "values": { "zoom": 0.0, "zoom.level": 6.0, "points": 1.0 }, "texts": { "words.list": "mace" }, "later": 1 })).unwrap();
-        s.start_from(SETUPS[1].1);
-        assert_eq!((s.values.get("zoom"), s.values["zoom.level"], s.values.get("points"), s.values["keys"]), (None, 6.0, None, 1.0));
+        s.values.extend([("words".into(), 1.0), ("zoom.key".into(), 7.0)]);
+        s.start_from(list(&SETUPS).find(|s| s["name"] == "PvP").unwrap());
+        assert_eq!((s.values.get("zoom"), s.values.get("zoom.level"), s.values.get("points"), s.values["keys"]), (None, None, None, 1.0));
+        assert!(s.values["words"] == 1.0 && s.values["zoom.key"] == 7.0 && s.places.contains_key("keys"));
         assert!(s.texts["words.list"] == "mace" && serde_json::to_value(&s).unwrap()["later"] == 1);
-        for id in SETUPS.iter().flat_map(|(_, on)| *on) {
-            assert!(modules().iter().flat_map(|m| &m.features).any(|f| f.id == *id), "{id}");
+        for s in list(&SETUPS) {
+            known(&serde_json::from_value(json!({ "values": s["values"], "places": s["places"] })).unwrap());
         }
     }
 

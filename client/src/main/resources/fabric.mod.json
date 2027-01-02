@@ -4,6 +4,7 @@
 	"version": "${version}",
 	"name": "Loom",
 	"description": "Small things that make playing nicer, controlled from the Loom launcher.",
+	"icon": "assets/loom/icon.png",
 	"authors": ["zqqqqx"],
 	"contact": { "sources": "https://github.com/zqqqqx/loom" },
 	"license": "GPL-3.0-only",

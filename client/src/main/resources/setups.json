@@ -1,0 +1,76 @@
+[
+	{
+		"name": "Clean",
+		"text": "The standard",
+		"values": {},
+		"places": {}
+	},
+	{
+		"name": "Minimal",
+		"text": "Only warnings",
+		"values": {
+			"fps": 0,
+			"ping": 0,
+			"potions": 0,
+			"armor.way": 1,
+			"armor.show": 0,
+			"armor.bar": 0,
+			"armor.low": 1,
+			"armor.hand": 0,
+			"board.back": 0,
+			"crosshair": 1,
+			"crosshair.shape": 2,
+			"crosshair.size": 1,
+			"crosshair.gap": 0,
+			"crosshair.width": 4,
+			"fire": 1,
+			"shield": 1
+		},
+		"places": {
+			"armor": [
+				0.5,
+				1,
+				370,
+				-20
+			]
+		}
+	},
+	{
+		"name": "PvP",
+		"text": "Everything for fights",
+		"values": {
+			"fps": 0,
+			"ping": 0,
+			"keys": 1,
+			"totems": 1,
+			"fire": 1,
+			"shield": 1,
+			"crosshair": 1,
+			"crosshair.color": 4287619210,
+			"hitbox": 1,
+			"reach": 1,
+			"combo": 1
+		},
+		"places": {
+			"keys": [
+				0,
+				0,
+				48,
+				48
+			]
+		}
+	},
+	{
+		"name": "Survival",
+		"text": "Waypoints and food",
+		"values": {
+			"fps": 0,
+			"ping": 0,
+			"position": 1,
+			"day": 1,
+			"points": 1,
+			"lock": 1
+		},
+		"places": {}
+	}
+]

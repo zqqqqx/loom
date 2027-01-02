@@ -35,8 +35,7 @@ public final class PointsScreen extends Game.LoomScreen {
 		if (fresh != null) rename(fresh);
 	}
 	private void rename(Point p) {
-		rows.typing = name(p);
-		rows.fresh = true;
+		rows.edit(name(p), true);
 	}
 	private Option name(Point p) {
 		return names.computeIfAbsent(p, q -> {
@@ -125,7 +124,12 @@ public final class PointsScreen extends Game.LoomScreen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) ui.pressed = true;
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) ui.pressed = ui.down = true;
+		return true;
+	}
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		ui.down = false;
 		return true;
 	}
 	@Override
@@ -136,9 +140,9 @@ public final class PointsScreen extends Game.LoomScreen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		// Enter on a fresh point is all there is to do.
-		boolean typed = rows.typing != null;
+		boolean typed = rows.editing();
 		if (rows.type(event)) {
-			if (typed && rows.typing == null && before == null && event.key() == InputConstants.KEY_RETURN) onClose();
+			if (typed && !rows.editing() && before == null && event.key() == InputConstants.KEY_RETURN) onClose();
 			return true;
 		}
 		return super.keyPressed(event);

@@ -11,7 +11,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
 public final class Potions extends HudPart {
-	private static final Option ON = Options.get("potions"), NAMES = Options.get("potions.names"), VANILLA = Options.get("potions.vanilla");
+	private static final Option ON = Options.get("potions"), NAMES = Options.get("potions.names"), VANILLA = Options.get("potions.vanilla"), WAY = Options.get("potions.way");
 	private static final float LINE = 64;
 	/** The texts are made once a tick, not once a picture. */
 	private record Line(MobEffectInstance effect, String name, String time) { }
@@ -55,34 +55,40 @@ public final class Potions extends HudPart {
 		return s / 60 + (s % 60 < 10 ? ":0" : ":") + s % 60;
 	}
 
+	private float cell() {
+		return NAMES.active() ? 240 : 130;
+	}
 	@Override
 	public float width(boolean sample) {
-		return lines(sample).isEmpty() ? 0 : NAMES.active() ? 240 : 130;
+		int n = lines(sample).size();
+		return n == 0 ? 0 : WAY.get() == 1 ? n * (cell() + 14) - 14 : cell();
 	}
 	@Override
 	public float height(boolean sample) {
-		return lines(sample).size() * LINE - 12;
+		return WAY.get() == 1 ? LINE - 12 : lines(sample).size() * LINE - 12;
 	}
 	@Override
 	protected void draw(Ui ui, boolean sample) {
-		float w = width(sample), y = 0;
+		float w = cell(), x = 0, y = 0;
+		boolean row = WAY.get() == 1;
 		// The text stands on the side that faces the middle of the screen.
-		boolean right = place()[0] > 0.5f;
+		boolean right = place()[0] > 0.5f && !row;
 		for (Line l : lines(sample)) {
-			ui.sprite(net.minecraft.client.gui.Hud.getMobEffectSprite(l.effect.getEffect()), right ? w - 50 : 0, y, 50);
+			ui.sprite(net.minecraft.client.gui.Hud.getMobEffectSprite(l.effect.getEffect()), x + (right ? w - 50 : 0), y, 50);
 			boolean low = !l.effect.isInfiniteDuration() && l.effect.getDuration() < 200;
 			float mid = y + 25;
 			if (NAMES.active()) {
 				String name = ui.fit(l.name, w - 62, 2);
-				put(ui, name, right, w, mid - 13, 2, Ui.GREY);
+				put(ui, name, right, x, w, mid - 13, 2, Ui.GREY);
 				mid += 11;
 			}
-			put(ui, l.time, right, w, mid, 3, low ? 0xFFFF7A7A : Hud.color());
-			y += LINE;
+			put(ui, l.time, right, x, w, mid, 3, low ? 0xFFFF7A7A : color());
+			if (row) x += w + 14;
+			else y += LINE;
 		}
 	}
-	private static void put(Ui ui, String text, boolean right, float w, float y, float size, int color) {
-		if (right) ui.right(text, w - 62, y, size, color);
-		else ui.text(text, 62, y, size, color);
+	private static void put(Ui ui, String text, boolean right, float x, float w, float y, float size, int color) {
+		if (right) ui.right(text, x + w - 62, y, size, color);
+		else ui.text(text, x + 62, y, size, color);
 	}
 }

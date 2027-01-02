@@ -1,463 +1,1706 @@
 [
 	{
-		"id": "life",
-		"name": "Quality of Life",
-		"text": "Sight, items and comfort",
-		"groups": [
+		"id": "visuals",
+		"name": "Visuals",
+		"text": "What the game looks like",
+		"options": [
 			{
-				"name": "Sight",
+				"id": "zoom",
+				"name": "Zoom",
+				"words": "vergrößern fernglas spyglass optifine zoomify",
+				"on": true,
 				"options": [
 					{
-						"id": "zoom",
-						"name": "Zoom",
-						"words": "vergrößern fernglas spyglass optifine zoomify",
-						"on": true,
-						"options": [
-							{
-								"id": "zoom.key",
-								"name": "Key for zoom",
-								"type": "key",
-								"words": "taste",
-								"value": 6
-							},
-							{
-								"id": "zoom.level",
-								"name": "Zoom level",
-								"words": "stufe faktor",
-								"min": 1.5,
-								"max": 10,
-								"step": 0.5,
-								"value": 4
-							},
-							{
-								"id": "zoom.time",
-								"name": "Zoom speed",
-								"words": "dauer weich animation smooth",
-								"min": 0,
-								"max": 0.5,
-								"step": 0.05,
-								"value": 0.15,
-								"unit": " s"
-							},
-							{
-								"id": "zoom.wheel",
-								"name": "Zoom with the mouse wheel",
-								"words": "mausrad scrollen",
-								"on": true
-							},
-							{
-								"id": "zoom.slow",
-								"name": "Slower mouse while zoomed",
-								"words": "empfindlichkeit sensitivity maus",
-								"on": true
-							}
-						]
+						"id": "zoom.key",
+						"name": "Key for zoom",
+						"type": "key",
+						"words": "taste",
+						"value": 6
 					},
 					{
-						"id": "bright",
-						"name": "Fullbright",
-						"words": "hell helligkeit gamma nachtsicht dunkel night vision",
-						"options": [
-							{
-								"id": "bright.level",
-								"name": "Brightness",
-								"words": "helligkeit stärke",
-								"min": 10,
-								"max": 100,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "zoom.level",
+						"name": "Zoom level",
+						"words": "stufe faktor",
+						"min": 1.5,
+						"max": 10,
+						"step": 0.5,
+						"value": 4
 					},
 					{
-						"id": "fire",
-						"name": "Low fire",
-						"words": "feuer niedrig brennen overlay",
-						"options": [
-							{
-								"id": "fire.height",
-								"name": "Fire height",
-								"words": "feuer höhe",
-								"min": 0,
-								"max": 100,
-								"step": 5,
-								"value": 40,
-								"unit": "%"
-							}
-						]
+						"id": "zoom.time",
+						"name": "Zoom speed",
+						"words": "dauer weich animation smooth",
+						"min": 0,
+						"max": 0.5,
+						"step": 0.05,
+						"value": 0.15,
+						"unit": " s"
 					},
 					{
-						"id": "shield",
-						"name": "Low shield",
-						"words": "schild niedrig",
-						"options": [
-							{
-								"id": "shield.height",
-								"name": "Shield height",
-								"words": "schild höhe",
-								"min": 0,
-								"max": 100,
-								"step": 5,
-								"value": 60,
-								"unit": "%"
-							}
-						]
+						"id": "zoom.wheel",
+						"name": "Zoom with the mouse wheel",
+						"words": "mausrad scrollen",
+						"on": true
 					},
 					{
-						"id": "fog",
-						"name": "Clear view",
-						"words": "nebel fog sicht kein kürbis pumpkin no fog",
-						"options": [
-							{
-								"id": "fog.land",
-								"name": "No fog in the distance",
-								"words": "nebel gelände terrain",
-								"on": true
-							},
-							{
-								"id": "fog.water",
-								"name": "No fog in water",
-								"words": "nebel wasser"
-							},
-							{
-								"id": "fog.lava",
-								"name": "No fog in lava",
-								"words": "nebel lava"
-							},
-							{
-								"id": "fog.snow",
-								"name": "No fog in powder snow",
-								"words": "nebel pulverschnee"
-							},
-							{
-								"id": "fog.pumpkin",
-								"name": "No pumpkin over the eyes",
-								"words": "kürbis overlay",
-								"on": true
-							}
-						]
-					},
-					{
-						"id": "tag",
-						"name": "My nametag",
-						"words": "eigener name namensschild außenansicht f5 third person"
+						"id": "zoom.slow",
+						"name": "Slower mouse while zoomed",
+						"words": "empfindlichkeit sensitivity maus",
+						"on": true
 					}
 				]
 			},
 			{
-				"name": "World",
+				"id": "motion",
+				"name": "Motion blur",
+				"words": "bewegungsunschärfe weichzeichnen verwischen",
 				"options": [
 					{
-						"id": "points",
-						"name": "Waypoints",
-						"words": "wegpunkte markierung todespunkt koordinaten karte",
-						"options": [
-							{
-								"id": "points.key",
-								"name": "Key for a new point",
-								"type": "key",
-								"words": "taste",
-								"value": 5
-							},
-							{
-								"id": "points.list",
-								"name": "All points here",
-								"type": "button",
-								"words": "liste verwalten löschen"
-							},
-							{
-								"id": "points.death",
-								"name": "Mark where I died",
-								"words": "tod todespunkt",
-								"on": true
-							},
-							{
-								"id": "points.far",
-								"name": "Show the distance",
-								"words": "entfernung",
-								"on": true
-							},
-							{
-								"id": "points.reach",
-								"name": "Visible up to",
-								"words": "sichtweite entfernung",
-								"min": 0,
-								"max": 10000,
-								"step": 250,
-								"value": 0,
-								"unit": " m",
-								"zero": "Always"
-							}
-						]
+						"id": "motion.strength",
+						"name": "Strength",
+						"words": "stärke",
+						"min": 5,
+						"max": 100,
+						"step": 5,
+						"value": 50,
+						"unit": "%",
+						"quick": true
+					},
+					{
+						"id": "motion.type",
+						"name": "Kind",
+						"type": "choice",
+						"choices": [
+							"Natural",
+							"Frames",
+							"Mixed",
+							"Trail",
+							"Glow"
+						],
+						"words": "art velocity frame blending accumulation hybrid",
+						"value": 0
+					},
+					{
+						"id": "motion.hand",
+						"name": "Blur the hand too",
+						"words": "hand gegenstand"
+					},
+					{
+						"id": "motion.key",
+						"name": "Key to switch it",
+						"type": "key",
+						"words": "taste",
+						"value": 0
+					}
+				],
+				"styles": [
+					{
+						"name": "Natural",
+						"values": {
+							"motion.type": 0,
+							"motion.hand": 0
+						}
+					},
+					{
+						"name": "Frames",
+						"values": {
+							"motion.type": 1,
+							"motion.hand": 0
+						}
+					},
+					{
+						"name": "Mixed",
+						"values": {
+							"motion.type": 2,
+							"motion.hand": 0
+						}
+					},
+					{
+						"name": "Trail",
+						"values": {
+							"motion.type": 3,
+							"motion.hand": 0
+						}
+					},
+					{
+						"name": "Glow",
+						"values": {
+							"motion.type": 4,
+							"motion.hand": 0
+						}
 					}
 				]
 			},
 			{
-				"name": "Items",
+				"id": "bright",
+				"name": "Fullbright",
+				"words": "hell helligkeit gamma nachtsicht dunkel night vision",
 				"options": [
 					{
-						"id": "food",
-						"name": "Food and saturation",
-						"words": "hunger sättigung essen appleskin",
-						"on": true,
-						"options": [
-							{
-								"id": "food.line",
-								"name": "Saturation line",
-								"words": "sättigung linie",
-								"on": true
-							},
-							{
-								"id": "food.held",
-								"name": "Preview the held food",
-								"words": "vorschau hand",
-								"on": true
-							},
-							{
-								"id": "food.values",
-								"name": "Values in the tooltip",
-								"words": "werte nährwert",
-								"on": true
-							}
-						]
-					},
-					{
-						"id": "shulker",
-						"name": "Shulker preview",
-						"words": "shulkerbox inhalt vorschau tooltip ender chest",
-						"on": true,
-						"options": [
-							{
-								"id": "shulker.show",
-								"name": "Show",
-								"type": "choice",
-								"choices": [
-									"Always",
-									"With Shift"
-								],
-								"words": "umschalttaste anzeigen"
-							},
-							{
-								"id": "shulker.color",
-								"name": "Color of the box",
-								"words": "farbe",
-								"on": true
-							},
-							{
-								"id": "shulker.ender",
-								"name": "Ender chest too",
-								"words": "endertruhe",
-								"on": true
-							}
-						]
-					},
-					{
-						"id": "lock",
-						"name": "Locked slots",
-						"words": "sperren platz slot inventar schützen favoriten",
-						"options": [
-							{
-								"id": "lock.key",
-								"name": "Key to lock a slot",
-								"type": "key",
-								"words": "taste",
-								"value": 15
-							},
-							{
-								"id": "lock.drop",
-								"name": "No dropping",
-								"words": "wegwerfen fallen lassen",
-								"on": true
-							},
-							{
-								"id": "lock.move",
-								"name": "No moving",
-								"words": "verschieben"
-							}
-						]
-					},
-					{
-						"id": "drop",
-						"name": "Drop a whole stack",
-						"words": "stapel wegwerfen droppen",
-						"options": [
-							{
-								"id": "drop.key",
-								"name": "Key to drop a stack",
-								"type": "key",
-								"words": "taste",
-								"value": 0
-							}
-						]
+						"id": "bright.level",
+						"name": "Brightness",
+						"words": "helligkeit stärke",
+						"min": 10,
+						"max": 100,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
 					}
 				]
 			},
 			{
-				"name": "Screen",
+				"id": "fire",
+				"name": "Low fire",
+				"words": "feuer niedrig brennen overlay",
 				"options": [
 					{
-						"id": "board",
-						"name": "Scoreboard",
-						"words": "seitenleiste sidebar punkte liste server",
-						"on": true,
-						"options": [
-							{
-								"id": "board.numbers",
-								"name": "Hide the red numbers",
-								"words": "zahlen ausblenden",
-								"on": true
-							},
-							{
-								"id": "board.off",
-								"name": "Hide the whole scoreboard",
-								"words": "ausblenden weg"
-							},
-							{
-								"id": "board.size",
-								"name": "Scoreboard size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "fire.height",
+						"name": "Fire height",
+						"words": "feuer höhe",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 40,
+						"unit": "%"
 					}
 				]
 			},
 			{
-				"name": "Comfort",
+				"id": "shield",
+				"name": "Low shield",
+				"words": "schild niedrig",
 				"options": [
 					{
-						"id": "shots",
-						"name": "Screenshot preview",
-						"words": "bildschirmfoto vorschau kopieren zwischenablage",
+						"id": "shield.height",
+						"name": "Shield height",
+						"words": "schild höhe",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 60,
+						"unit": "%"
+					}
+				]
+			},
+			{
+				"id": "fog",
+				"name": "Clear view",
+				"words": "nebel fog sicht kein kürbis pumpkin no fog",
+				"options": [
+					{
+						"id": "fog.land",
+						"name": "No fog in the distance",
+						"words": "nebel gelände terrain",
+						"on": true
+					},
+					{
+						"id": "fog.water",
+						"name": "No fog in water",
+						"words": "nebel wasser"
+					},
+					{
+						"id": "fog.lava",
+						"name": "No fog in lava",
+						"words": "nebel lava"
+					},
+					{
+						"id": "fog.snow",
+						"name": "No fog in powder snow",
+						"words": "nebel pulverschnee"
+					},
+					{
+						"id": "fog.pumpkin",
+						"name": "No pumpkin over the eyes",
+						"words": "kürbis overlay",
+						"on": true
+					}
+				]
+			},
+			{
+				"id": "outline",
+				"name": "Block outline",
+				"words": "block umriss auswahl rahmen",
+				"options": [
+					{
+						"id": "outline.color",
+						"name": "Outline color",
+						"type": "color",
+						"words": "farbe",
+						"value": 4294967295,
+						"quick": true
+					},
+					{
+						"id": "outline.width",
+						"name": "Outline width",
+						"words": "dicke breite",
+						"min": 1,
+						"max": 10,
+						"step": 0.5,
+						"value": 3,
+						"unit": ""
+					},
+					{
+						"id": "outline.fill",
+						"name": "Fill",
+						"words": "füllung fläche",
+						"min": 0,
+						"max": 60,
+						"step": 5,
+						"value": 0,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Line",
+						"values": {
+							"outline.width": 3,
+							"outline.fill": 0
+						}
+					},
+					{
+						"name": "Minimal",
+						"values": {
+							"outline.width": 1,
+							"outline.fill": 0
+						}
+					},
+					{
+						"name": "Bold",
+						"values": {
+							"outline.width": 7,
+							"outline.fill": 0
+						}
+					},
+					{
+						"name": "Filled",
+						"values": {
+							"outline.width": 2,
+							"outline.fill": 25
+						}
+					}
+				]
+			},
+			{
+				"id": "loot",
+				"name": "Loot beams",
+				"words": "beute strahl licht seltene gegenstände items boden",
+				"options": [
+					{
+						"id": "loot.from",
+						"name": "Starting with",
+						"type": "choice",
+						"choices": [
+							"Uncommon",
+							"Rare",
+							"Epic"
+						],
+						"words": "ab seltenheit",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "loot.height",
+						"name": "Beam height",
+						"words": "höhe",
+						"min": 1,
+						"max": 8,
+						"step": 1,
+						"value": 2,
+						"unit": ""
+					}
+				],
+				"styles": [
+					{
+						"name": "Short",
+						"values": {
+							"loot.height": 2
+						}
+					},
+					{
+						"name": "Tall",
+						"values": {
+							"loot.height": 6
+						}
+					}
+				]
+			},
+			{
+				"id": "cape",
+				"name": "Waving capes",
+				"words": "umhang cape wehen wavey wind",
+				"options": [
+					{
+						"id": "cape.strength",
+						"name": "Strength",
+						"words": "stärke",
+						"min": 25,
+						"max": 200,
+						"step": 25,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Calm",
+						"values": {
+							"cape.strength": 50
+						}
+					},
+					{
+						"name": "Natural",
+						"values": {
+							"cape.strength": 100
+						}
+					},
+					{
+						"name": "Stormy",
+						"values": {
+							"cape.strength": 200
+						}
+					}
+				]
+			},
+			{
+				"id": "tag",
+				"name": "My nametag",
+				"words": "eigener name namensschild außenansicht f5 third person"
+			},
+			{
+				"id": "time",
+				"name": "Time of day",
+				"words": "uhrzeit tageszeit nacht tag himmel",
+				"options": [
+					{
+						"id": "time.hour",
+						"name": "Hour",
+						"words": "stunde uhr",
+						"min": 0,
+						"max": 23.5,
+						"step": 0.5,
+						"value": 18,
+						"unit": " h"
+					}
+				]
+			},
+			{
+				"id": "clear",
+				"name": "Always clear weather",
+				"words": "wetter regen gewitter schnee aus"
+			}
+		]
+	},
+	{
+		"id": "hud",
+		"name": "HUD",
+		"text": "What stands on your screen",
+		"options": [
+			{
+				"id": "keys",
+				"name": "Keystrokes",
+				"words": "tasten wasd anzeige hud eingaben",
+				"options": [
+					{
+						"id": "keys.cps",
+						"name": "Clicks per second",
+						"words": "cps klicks",
 						"on": true,
-						"options": [
-							{
-								"id": "shots.time",
-								"name": "Show it for",
-								"words": "dauer",
-								"min": 1,
-								"max": 15,
-								"step": 1,
-								"value": 4,
-								"unit": " s"
-							},
-							{
-								"id": "shots.copy",
-								"name": "Copy every screenshot",
-								"words": "kopieren automatisch zwischenablage"
-							}
-						]
+						"quick": true
 					},
 					{
-						"id": "again",
-						"name": "Auto reconnect",
-						"words": "automatisch verbinden wiederverbinden",
-						"options": [
-							{
-								"id": "again.tries",
-								"name": "Tries",
-								"words": "versuche",
-								"min": 1,
-								"max": 20,
-								"step": 1,
-								"value": 3,
-								"unit": ""
-							},
-							{
-								"id": "again.wait",
-								"name": "First wait",
-								"words": "warten",
-								"min": 1,
-								"max": 60,
-								"step": 1,
-								"value": 5,
-								"unit": " s"
-							},
-							{
-								"id": "again.kick",
-								"name": "Also after a kick",
-								"words": "rauswurf"
-							}
-						]
+						"id": "keys.space",
+						"name": "Show the space key",
+						"words": "leertaste springen",
+						"on": true,
+						"quick": true
 					},
 					{
-						"id": "texts",
-						"name": "Text shortcuts",
-						"words": "textkürzel autotext makro befehl taste nachricht",
+						"id": "keys.look",
+						"name": "Keystrokes look",
+						"type": "choice",
+						"choices": [
+							"Boxes",
+							"Outline",
+							"Letters"
+						],
+						"words": "aussehen stil",
+						"value": 0
+					},
+					{
+						"id": "keys.color",
+						"name": "Keystrokes color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "keys.size",
+						"name": "Keystrokes size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Boxes",
+						"values": {
+							"keys.look": 0
+						}
+					},
+					{
+						"name": "Outline",
+						"values": {
+							"keys.look": 1
+						}
+					},
+					{
+						"name": "Letters",
+						"values": {
+							"keys.look": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "armor",
+				"name": "Armor",
+				"words": "rüstung haltbarkeit durability helm",
+				"on": true,
+				"options": [
+					{
+						"id": "armor.show",
+						"name": "Durability as",
+						"type": "choice",
+						"choices": [
+							"Number",
+							"Percent",
+							"Bar only",
+							"Nothing"
+						],
+						"words": "haltbarkeit zahl prozent",
+						"quick": true
+					},
+					{
+						"id": "armor.hand",
+						"name": "Show the held item",
+						"words": "hand werkzeug schwert",
+						"on": true
+					},
+					{
+						"id": "armor.way",
+						"name": "Armor layout",
+						"type": "choice",
+						"choices": [
+							"Column",
+							"Row"
+						],
+						"words": "anordnung reihe spalte",
+						"value": 0
+					},
+					{
+						"id": "armor.bar",
+						"name": "Bar below the number",
+						"words": "balken",
+						"on": true
+					},
+					{
+						"id": "armor.low",
+						"name": "Only what is almost broken",
+						"words": "nur wenig warnung minimal"
+					},
+					{
+						"id": "armor.warn",
+						"name": "Armor warning below",
+						"words": "warnung wenig kaputt",
+						"min": 0,
+						"max": 50,
+						"step": 5,
+						"value": 15,
+						"unit": "%"
+					},
+					{
+						"id": "armor.back",
+						"name": "Armor background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "armor.color",
+						"name": "Armor color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "armor.size",
+						"name": "Armor size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Column",
+						"values": {
+							"armor.way": 0,
+							"armor.show": 0,
+							"armor.bar": 1,
+							"armor.low": 0,
+							"armor.back": 0
+						}
+					},
+					{
+						"name": "Minimal",
+						"values": {
+							"armor.way": 1,
+							"armor.show": 0,
+							"armor.bar": 0,
+							"armor.low": 1,
+							"armor.back": 0
+						}
+					},
+					{
+						"name": "Row",
+						"values": {
+							"armor.way": 1,
+							"armor.show": 0,
+							"armor.bar": 0,
+							"armor.low": 0,
+							"armor.back": 0
+						}
+					},
+					{
+						"name": "Bars",
+						"values": {
+							"armor.way": 1,
+							"armor.show": 2,
+							"armor.bar": 1,
+							"armor.low": 0,
+							"armor.back": 0
+						}
+					},
+					{
+						"name": "Card",
+						"values": {
+							"armor.way": 0,
+							"armor.show": 1,
+							"armor.bar": 0,
+							"armor.low": 0,
+							"armor.back": 1
+						}
+					}
+				]
+			},
+			{
+				"id": "potions",
+				"name": "Potions",
+				"words": "tränke effekte effects zeit",
+				"on": true,
+				"options": [
+					{
+						"id": "potions.names",
+						"name": "Show potion names",
+						"words": "namen",
+						"on": true
+					},
+					{
+						"id": "potions.way",
+						"name": "Potions layout",
+						"type": "choice",
+						"choices": [
+							"Column",
+							"Row"
+						],
+						"words": "anordnung reihe spalte",
+						"value": 0
+					},
+					{
+						"id": "potions.vanilla",
+						"name": "Hide Minecraft's own icons",
+						"words": "ausblenden symbole",
+						"on": true
+					},
+					{
+						"id": "potions.back",
+						"name": "Potions background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "potions.color",
+						"name": "Potions color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "potions.size",
+						"name": "Potions size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Names",
+						"values": {
+							"potions.names": 1,
+							"potions.way": 0,
+							"potions.back": 0
+						}
+					},
+					{
+						"name": "Minimal",
+						"values": {
+							"potions.names": 0,
+							"potions.way": 0,
+							"potions.back": 0
+						}
+					},
+					{
+						"name": "Row",
+						"values": {
+							"potions.names": 0,
+							"potions.way": 1,
+							"potions.back": 0
+						}
+					},
+					{
+						"name": "Card",
+						"values": {
+							"potions.names": 1,
+							"potions.way": 0,
+							"potions.back": 1
+						}
+					}
+				]
+			},
+			{
+				"id": "totems",
+				"name": "Totems",
+				"words": "totem unsterblichkeit pop anzahl",
+				"options": [
+					{
+						"id": "totems.used",
+						"name": "Count the used ones",
+						"words": "verbraucht pops",
+						"on": true
+					},
+					{
+						"id": "totems.others",
+						"name": "Say when others use one",
+						"words": "andere spieler gegner"
+					},
+					{
+						"id": "totems.back",
+						"name": "Totems background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "totems.color",
+						"name": "Totems color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "totems.size",
+						"name": "Totems size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Counted",
+						"values": {
+							"totems.used": 1,
+							"totems.back": 0
+						}
+					},
+					{
+						"name": "Minimal",
+						"values": {
+							"totems.used": 0,
+							"totems.back": 0
+						}
+					},
+					{
+						"name": "Card",
+						"values": {
+							"totems.used": 1,
+							"totems.back": 1
+						}
+					}
+				]
+			},
+			{
+				"id": "board",
+				"name": "Scoreboard",
+				"words": "seitenleiste sidebar punkte liste server",
+				"on": true,
+				"options": [
+					{
+						"id": "board.numbers",
+						"name": "Hide the red numbers",
+						"words": "zahlen ausblenden",
+						"on": true,
+						"quick": true
+					},
+					{
+						"id": "board.off",
+						"name": "Hide the whole scoreboard",
+						"words": "ausblenden weg"
+					},
+					{
+						"id": "board.back",
+						"name": "Scoreboard background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "board.color",
+						"name": "Scoreboard color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "board.size",
+						"name": "Scoreboard size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Soft",
+						"values": {
+							"board.back": 1
+						}
+					},
+					{
+						"name": "Minimal",
+						"values": {
+							"board.back": 0
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"board.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "fps",
+				"name": "FPS",
+				"words": "bilder pro sekunde frames",
+				"on": true,
+				"options": [
+					{
+						"id": "fps.unit",
+						"name": "Show \"fps\"",
+						"words": "einheit",
+						"on": true,
+						"quick": true
+					},
+					{
+						"id": "fps.back",
+						"name": "FPS background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "fps.color",
+						"name": "FPS color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "fps.size",
+						"name": "FPS size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Text",
+						"values": {
+							"fps.back": 0
+						}
+					},
+					{
+						"name": "Box",
+						"values": {
+							"fps.back": 1
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"fps.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "ping",
+				"name": "Ping",
+				"words": "verzögerung latenz ms",
+				"on": true,
+				"options": [
+					{
+						"id": "ping.unit",
+						"name": "Show \"ms\"",
+						"words": "einheit",
+						"on": true,
+						"quick": true
+					},
+					{
+						"id": "ping.back",
+						"name": "Ping background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "ping.color",
+						"name": "Ping color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "ping.size",
+						"name": "Ping size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Text",
+						"values": {
+							"ping.back": 0
+						}
+					},
+					{
+						"name": "Box",
+						"values": {
+							"ping.back": 1
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"ping.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "position",
+				"name": "Position",
+				"words": "koordinaten xyz coords",
+				"options": [
+					{
+						"id": "position.way",
+						"name": "Show the direction",
+						"words": "himmelsrichtung norden"
+					},
+					{
+						"id": "position.back",
+						"name": "Position background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "position.color",
+						"name": "Position color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "position.size",
+						"name": "Position size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Text",
+						"values": {
+							"position.back": 0
+						}
+					},
+					{
+						"name": "Box",
+						"values": {
+							"position.back": 1
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"position.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "day",
+				"name": "Day and hour",
+				"words": "tag uhrzeit spielzeit minecraft",
+				"options": [
+					{
+						"id": "day.back",
+						"name": "Day and hour background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "day.color",
+						"name": "Day and hour color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "day.size",
+						"name": "Day and hour size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Text",
+						"values": {
+							"day.back": 0
+						}
+					},
+					{
+						"name": "Box",
+						"values": {
+							"day.back": 1
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"day.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "clock",
+				"name": "Clock",
+				"words": "uhr uhrzeit echte zeit",
+				"options": [
+					{
+						"id": "clock.seconds",
+						"name": "Show seconds",
+						"words": "sekunden"
+					},
+					{
+						"id": "clock.back",
+						"name": "Clock background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 0,
+						"quick": true
+					},
+					{
+						"id": "clock.color",
+						"name": "Clock color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "clock.size",
+						"name": "Clock size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Text",
+						"values": {
+							"clock.back": 0
+						}
+					},
+					{
+						"name": "Box",
+						"values": {
+							"clock.back": 1
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"clock.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "clicks",
+				"name": "Clicks",
+				"words": "cps klicks pro sekunde",
+				"options": [
+					{
+						"id": "clicks.back",
+						"name": "Clicks background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "clicks.color",
+						"name": "Clicks color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "clicks.size",
+						"name": "Clicks size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Box",
+						"values": {
+							"clicks.back": 1
+						}
+					},
+					{
+						"name": "Text",
+						"values": {
+							"clicks.back": 0
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"clicks.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "reach",
+				"name": "Reach",
+				"words": "reichweite abstand treffer entfernung",
+				"options": [
+					{
+						"id": "reach.hide",
+						"name": "Hide after",
+						"words": "ausblenden",
+						"min": 1,
+						"max": 15,
+						"step": 1,
+						"value": 3,
+						"unit": " s"
+					},
+					{
+						"id": "reach.back",
+						"name": "Reach background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "reach.color",
+						"name": "Reach color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "reach.size",
+						"name": "Reach size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Box",
+						"values": {
+							"reach.back": 1
+						}
+					},
+					{
+						"name": "Text",
+						"values": {
+							"reach.back": 0
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"reach.back": 2
+						}
+					}
+				]
+			},
+			{
+				"id": "combo",
+				"name": "Combo",
+				"words": "treffer in folge serie",
+				"options": [
+					{
+						"id": "combo.reset",
+						"name": "Ends after",
+						"words": "zurücksetzen",
+						"min": 1,
+						"max": 10,
+						"step": 1,
+						"value": 3,
+						"unit": " s"
+					},
+					{
+						"id": "combo.back",
+						"name": "Combo background",
+						"type": "choice",
+						"choices": [
+							"None",
+							"Soft",
+							"Solid"
+						],
+						"words": "hintergrund kasten",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "combo.color",
+						"name": "Combo color",
+						"type": "color",
+						"words": "farbe",
+						"value": 0,
+						"zero": "Same as all"
+					},
+					{
+						"id": "combo.size",
+						"name": "Combo size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Box",
+						"values": {
+							"combo.back": 1
+						}
+					},
+					{
+						"name": "Text",
+						"values": {
+							"combo.back": 0
+						}
+					},
+					{
+						"name": "Solid",
+						"values": {
+							"combo.back": 2
+						}
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "pvp",
+		"name": "PvP",
+		"text": "Crosshair, hitboxes and hits",
+		"options": [
+			{
+				"id": "crosshair",
+				"name": "Crosshair",
+				"words": "fadenkreuz zielkreuz visier",
+				"options": [
+					{
+						"id": "crosshair.shape",
+						"name": "Shape",
+						"type": "choice",
+						"choices": [
+							"Cross",
+							"T",
+							"Dot",
+							"Circle",
+							"Square"
+						],
+						"words": "form",
+						"value": 0
+					},
+					{
+						"id": "crosshair.size",
+						"name": "Crosshair size",
+						"words": "größe länge",
+						"min": 1,
+						"max": 30,
+						"step": 1,
+						"value": 8,
+						"unit": ""
+					},
+					{
+						"id": "crosshair.gap",
+						"name": "Crosshair gap",
+						"words": "abstand lücke",
+						"min": 0,
+						"max": 20,
+						"step": 1,
+						"value": 4,
+						"unit": ""
+					},
+					{
+						"id": "crosshair.width",
+						"name": "Crosshair width",
+						"words": "dicke breite",
+						"min": 1,
+						"max": 8,
+						"step": 1,
+						"value": 2,
+						"unit": ""
+					},
+					{
+						"id": "crosshair.color",
+						"name": "Crosshair color",
+						"type": "color",
+						"words": "farbe",
+						"value": 4294967295,
+						"quick": true
+					},
+					{
+						"id": "crosshair.outline",
+						"name": "Dark edge",
+						"words": "umriss rand",
+						"on": true
+					}
+				],
+				"styles": [
+					{
+						"name": "Cross",
+						"values": {
+							"crosshair.shape": 0,
+							"crosshair.size": 8,
+							"crosshair.gap": 4,
+							"crosshair.width": 2,
+							"crosshair.outline": 1
+						}
+					},
+					{
+						"name": "Dot",
+						"values": {
+							"crosshair.shape": 2,
+							"crosshair.size": 1,
+							"crosshair.gap": 0,
+							"crosshair.width": 4,
+							"crosshair.outline": 1
+						}
+					},
+					{
+						"name": "Small",
+						"values": {
+							"crosshair.shape": 0,
+							"crosshair.size": 4,
+							"crosshair.gap": 2,
+							"crosshair.width": 2,
+							"crosshair.outline": 0
+						}
+					},
+					{
+						"name": "T shape",
+						"values": {
+							"crosshair.shape": 1,
+							"crosshair.size": 7,
+							"crosshair.gap": 3,
+							"crosshair.width": 2,
+							"crosshair.outline": 1
+						}
+					},
+					{
+						"name": "Circle",
+						"values": {
+							"crosshair.shape": 3,
+							"crosshair.size": 7,
+							"crosshair.gap": 2,
+							"crosshair.width": 2,
+							"crosshair.outline": 0
+						}
+					}
+				]
+			},
+			{
+				"id": "hitbox",
+				"name": "Hitboxes",
+				"words": "trefferbox kollision f3 b",
+				"options": [
+					{
+						"id": "hitbox.on",
+						"name": "Show on",
+						"type": "many",
+						"words": "für wen",
+						"quick": true,
 						"options": [
 							{
-								"id": "texts.send",
-								"name": "Send right away",
-								"words": "sofort senden",
+								"id": "hitbox.on.players",
+								"name": "Players",
+								"words": "hitbox spieler gegner",
 								"on": true
 							},
 							{
-								"id": "texts.1",
-								"name": "Text 1",
-								"type": "macro",
-								"words": "kürzel nachricht befehl",
-								"hint": "/home"
+								"id": "hitbox.on.animals",
+								"name": "Animals",
+								"words": "hitbox tiere"
 							},
 							{
-								"id": "texts.2",
-								"name": "Text 2",
-								"type": "macro",
-								"words": "kürzel nachricht befehl",
-								"hint": "A message or a command"
+								"id": "hitbox.on.monsters",
+								"name": "Monsters",
+								"words": "hitbox monster"
 							},
 							{
-								"id": "texts.3",
-								"name": "Text 3",
-								"type": "macro",
-								"words": "kürzel nachricht befehl",
-								"hint": "A message or a command"
-							},
-							{
-								"id": "texts.4",
-								"name": "Text 4",
-								"type": "macro",
-								"words": "kürzel nachricht befehl",
-								"hint": "A message or a command"
-							},
-							{
-								"id": "texts.5",
-								"name": "Text 5",
-								"type": "macro",
-								"words": "kürzel nachricht befehl",
-								"hint": "A message or a command"
-							},
-							{
-								"id": "texts.6",
-								"name": "Text 6",
-								"type": "macro",
-								"words": "kürzel nachricht befehl",
-								"hint": "A message or a command"
+								"id": "hitbox.on.items",
+								"name": "Items",
+								"words": "hitbox gegenstände"
 							}
 						]
 					},
 					{
-						"id": "home",
-						"name": "Main menu",
-						"words": "hauptmenü startbildschirm titel",
-						"on": true,
-						"options": [
-							{
-								"id": "home.last",
-								"name": "Button for the last server",
-								"words": "letzter server beitreten",
-								"on": true
-							},
-							{
-								"id": "home.realms",
-								"name": "Hide Realms",
-								"words": "ausblenden"
-							}
-						]
+						"id": "hitbox.color",
+						"name": "Hitbox color",
+						"type": "color",
+						"words": "farbe",
+						"value": 4294967295,
+						"quick": true
+					},
+					{
+						"id": "hitbox.reach",
+						"name": "Other color in reach",
+						"words": "reichweite schlagreichweite nah gegner",
+						"on": true
+					},
+					{
+						"id": "hitbox.near",
+						"name": "Color in reach",
+						"type": "color",
+						"words": "reichweite farbe schlagreichweite",
+						"value": 4294925404,
+						"quick": true
+					},
+					{
+						"id": "hitbox.shape",
+						"name": "Hitbox shape",
+						"type": "choice",
+						"choices": [
+							"Box",
+							"Corners"
+						],
+						"words": "form",
+						"value": 0
+					},
+					{
+						"id": "hitbox.width",
+						"name": "Line width",
+						"words": "linie dicke",
+						"min": 1,
+						"max": 8,
+						"step": 0.5,
+						"value": 2.5,
+						"unit": ""
+					},
+					{
+						"id": "hitbox.fill",
+						"name": "Hitbox fill",
+						"words": "füllung fläche",
+						"min": 0,
+						"max": 60,
+						"step": 5,
+						"value": 0,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Reach",
+						"values": {
+							"hitbox.reach": 1,
+							"hitbox.shape": 0,
+							"hitbox.width": 2.5,
+							"hitbox.fill": 0
+						}
+					},
+					{
+						"name": "Minimal",
+						"values": {
+							"hitbox.reach": 0,
+							"hitbox.shape": 0,
+							"hitbox.width": 1,
+							"hitbox.fill": 0
+						}
+					},
+					{
+						"name": "Corners",
+						"values": {
+							"hitbox.reach": 1,
+							"hitbox.shape": 1,
+							"hitbox.width": 3,
+							"hitbox.fill": 0
+						}
+					},
+					{
+						"name": "Filled",
+						"values": {
+							"hitbox.reach": 1,
+							"hitbox.shape": 0,
+							"hitbox.width": 1.5,
+							"hitbox.fill": 25
+						}
+					}
+				]
+			},
+			{
+				"id": "hit",
+				"name": "Hit color",
+				"words": "treffer farbe rot schaden",
+				"options": [
+					{
+						"id": "hit.color",
+						"name": "Color",
+						"type": "color",
+						"words": "farbe",
+						"value": 4294925404,
+						"quick": true
+					},
+					{
+						"id": "hit.strength",
+						"name": "Strength",
+						"words": "stärke",
+						"min": 5,
+						"max": 100,
+						"step": 5,
+						"value": 50,
+						"unit": "%"
+					}
+				]
+			},
+			{
+				"id": "freelook",
+				"name": "Freelook",
+				"words": "umsehen kamera perspektive 360",
+				"options": [
+					{
+						"id": "freelook.key",
+						"name": "Key for freelook",
+						"type": "key",
+						"words": "taste",
+						"value": 226
+					},
+					{
+						"id": "freelook.mode",
+						"name": "Key works by",
+						"type": "choice",
+						"choices": [
+							"Holding",
+							"Switching"
+						],
+						"words": "halten umschalten",
+						"value": 0
+					}
+				]
+			},
+			{
+				"id": "tiers",
+				"name": "PvP tiers",
+				"words": "rang mctiers stufe rangliste ht lt",
+				"note": "Asks mctiers.net about the players near you",
+				"options": [
+					{
+						"id": "tiers.mode",
+						"name": "Mode",
+						"type": "choice",
+						"choices": [
+							"Best",
+							"Vanilla",
+							"Sword",
+							"Axe",
+							"Mace",
+							"Pot",
+							"NethPot",
+							"UHC",
+							"SMP",
+							"Spear"
+						],
+						"words": "modus kit",
+						"value": 0
+					},
+					{
+						"id": "tiers.where",
+						"name": "Show it",
+						"type": "choice",
+						"choices": [
+							"Above players",
+							"In the player list",
+							"Both"
+						],
+						"words": "anzeigen name tabliste",
+						"value": 0
+					},
+					{
+						"id": "tiers.retired",
+						"name": "Retired ranks too",
+						"words": "ehemalige"
 					}
 				]
 			}
@@ -467,665 +1710,412 @@
 		"id": "chat",
 		"name": "Chat",
 		"text": "Names, filters, tabs and search",
-		"groups": [
+		"options": [
 			{
-				"name": "Messages",
+				"id": "me",
+				"name": "My name",
+				"words": "eigener name ping erwähnung mention",
+				"on": true,
 				"options": [
 					{
-						"id": "me",
-						"name": "My name",
-						"words": "eigener name ping erwähnung mention",
-						"on": true,
-						"options": [
-							{
-								"id": "me.at",
-								"name": "Show it as @Name",
-								"words": "at erwähnung",
-								"on": true
-							},
-							{
-								"id": "me.bold",
-								"name": "Bold",
-								"words": "fett",
-								"on": true
-							},
-							{
-								"id": "me.color",
-								"name": "Color",
-								"words": "farbe",
-								"type": "color",
-								"value": 4294967295
-							},
-							{
-								"id": "me.sound",
-								"name": "Sound",
-								"words": "ton pling benachrichtigung"
-							}
-						]
-					},
-					{
-						"id": "words",
-						"name": "Highlight words",
-						"words": "hervorheben wörter begriffe stichwort markieren",
-						"options": [
-							{
-								"id": "words.list",
-								"name": "Words",
-								"words": "wörter liste",
-								"type": "text",
-								"hint": "mace, trade, 1v1"
-							},
-							{
-								"id": "words.players",
-								"name": "Players",
-								"words": "spieler namen freunde",
-								"type": "text",
-								"hint": "Names, with commas between"
-							},
-							{
-								"id": "words.color",
-								"name": "Color",
-								"words": "farbe",
-								"type": "color",
-								"value": 4294956153
-							},
-							{
-								"id": "words.sound",
-								"name": "Sound",
-								"words": "ton"
-							}
-						]
-					},
-					{
-						"id": "hide",
-						"name": "Hide messages",
-						"words": "filter ausblenden blockieren stumm werbung spam",
-						"options": [
-							{
-								"id": "hide.list",
-								"name": "With these words",
-								"words": "wörter",
-								"type": "text",
-								"hint": "buy now, vote"
-							},
-							{
-								"id": "hide.players",
-								"name": "From these players",
-								"words": "spieler ignorieren mute",
-								"type": "text",
-								"hint": "Names, with commas between"
-							}
-						]
-					},
-					{
-						"id": "stack",
-						"name": "Stack repeated messages",
-						"words": "doppelte zusammenfassen spam",
+						"id": "me.at",
+						"name": "Show it as @Name",
+						"words": "at erwähnung",
 						"on": true
+					},
+					{
+						"id": "me.bold",
+						"name": "Bold",
+						"words": "fett",
+						"on": true
+					},
+					{
+						"id": "me.color",
+						"name": "Color",
+						"words": "farbe",
+						"type": "color",
+						"value": 4294967295
+					},
+					{
+						"id": "me.sound",
+						"name": "Sound",
+						"words": "ton pling benachrichtigung"
 					}
 				]
 			},
 			{
-				"name": "Reading",
+				"id": "words",
+				"name": "Highlight words",
+				"words": "hervorheben wörter begriffe stichwort markieren",
 				"options": [
 					{
-						"id": "tabs",
-						"name": "Chat tabs",
-						"words": "reiter system spieler ausgeblendet",
+						"id": "words.list",
+						"name": "Words",
+						"words": "wörter liste",
+						"type": "text",
+						"hint": "mace, trade, 1v1"
+					},
+					{
+						"id": "words.players",
+						"name": "Players",
+						"words": "spieler namen freunde",
+						"type": "text",
+						"hint": "Names, with commas between"
+					},
+					{
+						"id": "words.color",
+						"name": "Color",
+						"words": "farbe",
+						"type": "color",
+						"value": 4294956153
+					},
+					{
+						"id": "words.sound",
+						"name": "Sound",
+						"words": "ton"
+					}
+				]
+			},
+			{
+				"id": "hide",
+				"name": "Hide messages",
+				"words": "filter ausblenden blockieren stumm werbung spam",
+				"options": [
+					{
+						"id": "hide.list",
+						"name": "With these words",
+						"words": "wörter",
+						"type": "text",
+						"hint": "buy now, vote"
+					},
+					{
+						"id": "hide.players",
+						"name": "From these players",
+						"words": "spieler ignorieren mute",
+						"type": "text",
+						"hint": "Names, with commas between"
+					}
+				]
+			},
+			{
+				"id": "stack",
+				"name": "Stack repeated messages",
+				"words": "doppelte zusammenfassen spam",
+				"on": true
+			},
+			{
+				"id": "tabs",
+				"name": "Chat tabs",
+				"words": "reiter system spieler ausgeblendet",
+				"on": true
+			},
+			{
+				"id": "chatsearch",
+				"name": "Search and copy",
+				"words": "suche kopieren strg f rechtsklick clipboard",
+				"on": true
+			},
+			{
+				"id": "history",
+				"name": "Long history",
+				"words": "verlauf länger mehr nachrichten",
+				"on": true
+			},
+			{
+				"id": "times",
+				"name": "Timestamps",
+				"words": "uhrzeit zeit",
+				"options": [
+					{
+						"id": "times.seconds",
+						"name": "Seconds",
+						"words": "sekunden"
+					}
+				]
+			},
+			{
+				"id": "heads",
+				"name": "Player heads",
+				"words": "köpfe gesicht skin"
+			},
+			{
+				"id": "texts",
+				"name": "Text shortcuts",
+				"words": "textkürzel autotext makro befehl taste nachricht",
+				"options": [
+					{
+						"id": "texts.send",
+						"name": "Send right away",
+						"words": "sofort senden",
 						"on": true
 					},
 					{
-						"id": "chatsearch",
-						"name": "Search and copy",
-						"words": "suche kopieren strg f rechtsklick clipboard",
-						"on": true
+						"id": "texts.1",
+						"name": "Text 1",
+						"type": "macro",
+						"words": "kürzel nachricht befehl",
+						"hint": "/home"
 					},
 					{
-						"id": "history",
-						"name": "Long history",
-						"words": "verlauf länger mehr nachrichten",
-						"on": true
+						"id": "texts.2",
+						"name": "Text 2",
+						"type": "macro",
+						"words": "kürzel nachricht befehl",
+						"hint": "A message or a command"
 					},
 					{
-						"id": "times",
-						"name": "Timestamps",
-						"words": "uhrzeit zeit",
-						"options": [
-							{
-								"id": "times.seconds",
-								"name": "Seconds",
-								"words": "sekunden"
-							}
-						]
+						"id": "texts.3",
+						"name": "Text 3",
+						"type": "macro",
+						"words": "kürzel nachricht befehl",
+						"hint": "A message or a command"
 					},
 					{
-						"id": "heads",
-						"name": "Player heads",
-						"words": "köpfe gesicht skin"
+						"id": "texts.4",
+						"name": "Text 4",
+						"type": "macro",
+						"words": "kürzel nachricht befehl",
+						"hint": "A message or a command"
+					},
+					{
+						"id": "texts.5",
+						"name": "Text 5",
+						"type": "macro",
+						"words": "kürzel nachricht befehl",
+						"hint": "A message or a command"
+					},
+					{
+						"id": "texts.6",
+						"name": "Text 6",
+						"type": "macro",
+						"words": "kürzel nachricht befehl",
+						"hint": "A message or a command"
 					}
 				]
 			}
 		]
 	},
 	{
-		"id": "pvp",
-		"name": "PvP",
-		"text": "Keys, status and hits",
-		"groups": [
+		"id": "items",
+		"name": "Inventory",
+		"text": "Food, boxes and locked slots",
+		"options": [
 			{
-				"name": "Keys",
+				"id": "food",
+				"name": "Food and saturation",
+				"words": "hunger sättigung essen appleskin",
+				"on": true,
 				"options": [
 					{
-						"id": "keys",
-						"name": "Keystrokes",
-						"words": "tasten wasd anzeige hud eingaben",
-						"options": [
-							{
-								"id": "keys.cps",
-								"name": "Clicks per second",
-								"words": "cps klicks",
-								"on": true
-							},
-							{
-								"id": "keys.space",
-								"name": "Show the space key",
-								"words": "leertaste springen",
-								"on": true
-							},
-							{
-								"id": "keys.size",
-								"name": "Keystrokes size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "food.line",
+						"name": "Saturation line",
+						"words": "sättigung linie",
+						"on": true
+					},
+					{
+						"id": "food.held",
+						"name": "Preview the held food",
+						"words": "vorschau hand",
+						"on": true
+					},
+					{
+						"id": "food.values",
+						"name": "Values in the tooltip",
+						"words": "werte nährwert",
+						"on": true
 					}
 				]
 			},
 			{
-				"name": "Status",
+				"id": "shulker",
+				"name": "Shulker preview",
+				"words": "shulkerbox inhalt vorschau tooltip ender chest",
+				"on": true,
 				"options": [
 					{
-						"id": "armor",
-						"name": "Armor",
-						"words": "rüstung haltbarkeit durability helm",
-						"on": true,
-						"options": [
-							{
-								"id": "armor.hand",
-								"name": "Show the held item",
-								"words": "hand werkzeug schwert",
-								"on": true
-							},
-							{
-								"id": "armor.show",
-								"name": "Durability as",
-								"type": "choice",
-								"choices": [
-									"Number",
-									"Percent",
-									"Bar only"
-								],
-								"words": "haltbarkeit zahl prozent"
-							},
-							{
-								"id": "armor.warn",
-								"name": "Armor warning below",
-								"words": "warnung wenig kaputt",
-								"min": 0,
-								"max": 50,
-								"step": 5,
-								"value": 15,
-								"unit": "%"
-							},
-							{
-								"id": "armor.size",
-								"name": "Armor size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "shulker.show",
+						"name": "Show",
+						"type": "choice",
+						"choices": [
+							"Always",
+							"With Shift"
+						],
+						"words": "umschalttaste anzeigen"
 					},
 					{
-						"id": "potions",
-						"name": "Potions",
-						"words": "tränke effekte effects zeit",
-						"on": true,
-						"options": [
-							{
-								"id": "potions.names",
-								"name": "Show potion names",
-								"words": "namen",
-								"on": true
-							},
-							{
-								"id": "potions.vanilla",
-								"name": "Hide Minecraft's own icons",
-								"words": "ausblenden symbole",
-								"on": true
-							},
-							{
-								"id": "potions.size",
-								"name": "Potions size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "shulker.color",
+						"name": "Color of the box",
+						"words": "farbe",
+						"on": true
 					},
 					{
-						"id": "totems",
-						"name": "Totems",
-						"words": "totem unsterblichkeit pop anzahl",
-						"options": [
-							{
-								"id": "totems.used",
-								"name": "Count the used ones",
-								"words": "verbraucht pops",
-								"on": true
-							},
-							{
-								"id": "totems.others",
-								"name": "Say when others use one",
-								"words": "andere spieler gegner"
-							},
-							{
-								"id": "totems.size",
-								"name": "Totems size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "shulker.ender",
+						"name": "Ender chest too",
+						"words": "endertruhe",
+						"on": true
 					}
 				]
 			},
 			{
-				"name": "Hits",
+				"id": "lock",
+				"name": "Locked slots",
+				"words": "sperren platz slot inventar schützen favoriten",
 				"options": [
 					{
-						"id": "crosshair",
-						"name": "Crosshair",
-						"words": "fadenkreuz zielkreuz visier",
-						"options": [
-							{
-								"id": "crosshair.shape",
-								"name": "Shape",
-								"type": "choice",
-								"choices": [
-									"Cross",
-									"T",
-									"Dot",
-									"Circle",
-									"Square"
-								],
-								"words": "form",
-								"value": 0
-							},
-							{
-								"id": "crosshair.size",
-								"name": "Crosshair size",
-								"words": "größe länge",
-								"min": 1,
-								"max": 30,
-								"step": 1,
-								"value": 8,
-								"unit": ""
-							},
-							{
-								"id": "crosshair.gap",
-								"name": "Crosshair gap",
-								"words": "abstand lücke",
-								"min": 0,
-								"max": 20,
-								"step": 1,
-								"value": 4,
-								"unit": ""
-							},
-							{
-								"id": "crosshair.width",
-								"name": "Crosshair width",
-								"words": "dicke breite",
-								"min": 1,
-								"max": 8,
-								"step": 1,
-								"value": 2,
-								"unit": ""
-							},
-							{
-								"id": "crosshair.color",
-								"name": "Crosshair color",
-								"type": "color",
-								"words": "farbe",
-								"value": 4294967295
-							},
-							{
-								"id": "crosshair.outline",
-								"name": "Dark edge",
-								"words": "umriss rand",
-								"on": true
-							}
-						]
+						"id": "lock.key",
+						"name": "Key to lock a slot",
+						"type": "key",
+						"words": "taste",
+						"value": 15
 					},
 					{
-						"id": "hit",
-						"name": "Hit color",
-						"words": "treffer farbe rot schaden",
-						"options": [
-							{
-								"id": "hit.color",
-								"name": "Color",
-								"type": "color",
-								"words": "farbe",
-								"value": 4294933114
-							},
-							{
-								"id": "hit.strength",
-								"name": "Strength",
-								"words": "stärke",
-								"min": 5,
-								"max": 100,
-								"step": 5,
-								"value": 50,
-								"unit": "%"
-							}
-						]
+						"id": "lock.drop",
+						"name": "No dropping",
+						"words": "wegwerfen fallen lassen",
+						"on": true
 					},
 					{
-						"id": "hitbox",
-						"name": "Hitboxes",
-						"words": "trefferbox kollision f3 b",
-						"options": [
-							{
-								"id": "hitbox.players",
-								"name": "Only players",
-								"words": "nur spieler",
-								"on": true
-							},
-							{
-								"id": "hitbox.color",
-								"name": "Hitbox color",
-								"type": "color",
-								"words": "farbe",
-								"value": 4294967295
-							},
-							{
-								"id": "hitbox.width",
-								"name": "Line width",
-								"words": "linie dicke",
-								"min": 1,
-								"max": 8,
-								"step": 0.5,
-								"value": 2,
-								"unit": ""
-							}
-						]
-					},
-					{
-						"id": "reach",
-						"name": "Reach",
-						"words": "reichweite abstand treffer entfernung",
-						"options": [
-							{
-								"id": "reach.hide",
-								"name": "Hide after",
-								"words": "ausblenden",
-								"min": 1,
-								"max": 15,
-								"step": 1,
-								"value": 3,
-								"unit": " s"
-							},
-							{
-								"id": "reach.size",
-								"name": "Reach size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
-					},
-					{
-						"id": "combo",
-						"name": "Combo",
-						"words": "treffer in folge serie",
-						"options": [
-							{
-								"id": "combo.reset",
-								"name": "Ends after",
-								"words": "zurücksetzen",
-								"min": 1,
-								"max": 10,
-								"step": 1,
-								"value": 3,
-								"unit": " s"
-							},
-							{
-								"id": "combo.size",
-								"name": "Combo size",
-								"words": "größe",
-								"min": 50,
-								"max": 200,
-								"step": 5,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "lock.move",
+						"name": "No moving",
+						"words": "verschieben"
 					}
 				]
 			},
 			{
-				"name": "Other",
+				"id": "drop",
+				"name": "Drop a whole stack",
+				"words": "stapel wegwerfen droppen",
 				"options": [
 					{
-						"id": "freelook",
-						"name": "Freelook",
-						"words": "umsehen kamera perspektive 360",
-						"options": [
-							{
-								"id": "freelook.key",
-								"name": "Key for freelook",
-								"type": "key",
-								"words": "taste",
-								"value": 226
-							},
-							{
-								"id": "freelook.mode",
-								"name": "Key works by",
-								"type": "choice",
-								"choices": [
-									"Holding",
-									"Switching"
-								],
-								"words": "halten umschalten",
-								"value": 0
-							}
-						]
-					},
-					{
-						"id": "tiers",
-						"name": "PvP tiers",
-						"words": "rang mctiers stufe rangliste ht lt",
-						"note": "Asks mctiers.net about the players near you",
-						"options": [
-							{
-								"id": "tiers.mode",
-								"name": "Mode",
-								"type": "choice",
-								"choices": [
-									"Best",
-									"Vanilla",
-									"Sword",
-									"Axe",
-									"Mace",
-									"Pot",
-									"NethPot",
-									"UHC",
-									"SMP",
-									"Spear"
-								],
-								"words": "modus kit",
-								"value": 0
-							},
-							{
-								"id": "tiers.where",
-								"name": "Show it",
-								"type": "choice",
-								"choices": [
-									"Above players",
-									"In the player list",
-									"Both"
-								],
-								"words": "anzeigen name tabliste",
-								"value": 0
-							},
-							{
-								"id": "tiers.retired",
-								"name": "Retired ranks too",
-								"words": "ehemalige"
-							}
-						]
+						"id": "drop.key",
+						"name": "Key to drop a stack",
+						"type": "key",
+						"words": "taste",
+						"value": 0
 					}
 				]
 			}
 		]
 	},
 	{
-		"id": "visuals",
-		"name": "Visuals",
-		"text": "Blocks, capes, time and weather",
-		"groups": [
+		"id": "tools",
+		"name": "Tools",
+		"text": "Waypoints, screenshots and reconnecting",
+		"options": [
 			{
-				"name": "World",
+				"id": "points",
+				"name": "Waypoints",
+				"words": "wegpunkte markierung todespunkt koordinaten karte",
 				"options": [
 					{
-						"id": "outline",
-						"name": "Block outline",
-						"words": "block umriss auswahl rahmen",
-						"options": [
-							{
-								"id": "outline.color",
-								"name": "Outline color",
-								"type": "color",
-								"words": "farbe",
-								"value": 4294967295
-							},
-							{
-								"id": "outline.width",
-								"name": "Outline width",
-								"words": "dicke breite",
-								"min": 1,
-								"max": 10,
-								"step": 0.5,
-								"value": 3,
-								"unit": ""
-							},
-							{
-								"id": "outline.fill",
-								"name": "Fill",
-								"words": "füllung fläche",
-								"min": 0,
-								"max": 60,
-								"step": 5,
-								"value": 0,
-								"unit": "%"
-							}
-						]
+						"id": "points.key",
+						"name": "Key for a new point",
+						"type": "key",
+						"words": "taste",
+						"value": 5
 					},
 					{
-						"id": "loot",
-						"name": "Loot beams",
-						"words": "beute strahl licht seltene gegenstände items boden",
-						"options": [
-							{
-								"id": "loot.from",
-								"name": "Starting with",
-								"type": "choice",
-								"choices": [
-									"Uncommon",
-									"Rare",
-									"Epic"
-								],
-								"words": "ab seltenheit",
-								"value": 1
-							},
-							{
-								"id": "loot.height",
-								"name": "Beam height",
-								"words": "höhe",
-								"min": 1,
-								"max": 8,
-								"step": 1,
-								"value": 2,
-								"unit": ""
-							}
-						]
+						"id": "points.list",
+						"name": "All points here",
+						"type": "button",
+						"words": "liste verwalten löschen"
+					},
+					{
+						"id": "points.death",
+						"name": "Mark where I died",
+						"words": "tod todespunkt",
+						"on": true
+					},
+					{
+						"id": "points.far",
+						"name": "Show the distance",
+						"words": "entfernung",
+						"on": true
+					},
+					{
+						"id": "points.reach",
+						"name": "Visible up to",
+						"words": "sichtweite entfernung",
+						"min": 0,
+						"max": 10000,
+						"step": 250,
+						"value": 0,
+						"unit": " m",
+						"zero": "Always"
 					}
 				]
 			},
 			{
-				"name": "Players",
+				"id": "shots",
+				"name": "Screenshot preview",
+				"words": "bildschirmfoto vorschau kopieren zwischenablage",
+				"on": true,
 				"options": [
 					{
-						"id": "cape",
-						"name": "Waving capes",
-						"words": "umhang cape wehen wavey wind",
-						"options": [
-							{
-								"id": "cape.strength",
-								"name": "Strength",
-								"words": "stärke",
-								"min": 25,
-								"max": 200,
-								"step": 25,
-								"value": 100,
-								"unit": "%"
-							}
-						]
+						"id": "shots.time",
+						"name": "Show it for",
+						"words": "dauer",
+						"min": 1,
+						"max": 15,
+						"step": 1,
+						"value": 4,
+						"unit": " s"
+					},
+					{
+						"id": "shots.copy",
+						"name": "Copy every screenshot",
+						"words": "kopieren automatisch zwischenablage"
 					}
 				]
 			},
 			{
-				"name": "Sky",
+				"id": "again",
+				"name": "Auto reconnect",
+				"words": "automatisch verbinden wiederverbinden",
 				"options": [
 					{
-						"id": "time",
-						"name": "Time of day",
-						"words": "uhrzeit tageszeit nacht tag himmel",
-						"options": [
-							{
-								"id": "time.hour",
-								"name": "Hour",
-								"words": "stunde uhr",
-								"min": 0,
-								"max": 23.5,
-								"step": 0.5,
-								"value": 18,
-								"unit": " h"
-							}
-						]
+						"id": "again.tries",
+						"name": "Tries",
+						"words": "versuche",
+						"min": 1,
+						"max": 20,
+						"step": 1,
+						"value": 3,
+						"unit": ""
 					},
 					{
-						"id": "clear",
-						"name": "Always clear weather",
-						"words": "wetter regen gewitter schnee aus"
+						"id": "again.wait",
+						"name": "First wait",
+						"words": "warten",
+						"min": 1,
+						"max": 60,
+						"step": 1,
+						"value": 5,
+						"unit": " s"
+					},
+					{
+						"id": "again.kick",
+						"name": "Also after a kick",
+						"words": "rauswurf"
+					}
+				]
+			},
+			{
+				"id": "home",
+				"name": "Main menu",
+				"words": "hauptmenü startbildschirm titel",
+				"on": true,
+				"options": [
+					{
+						"id": "home.last",
+						"name": "Button for the last server",
+						"words": "letzter server beitreten",
+						"on": true
+					},
+					{
+						"id": "home.realms",
+						"name": "Hide Realms",
+						"words": "ausblenden"
 					}
 				]
 			}
@@ -1133,79 +2123,69 @@
 	},
 	{
 		"id": "menu",
-		"name": "Menu",
+		"name": "Settings",
 		"text": "This menu and the look of the HUD",
-		"groups": [
+		"options": [
 			{
-				"name": "Menu",
-				"options": [
-					{
-						"id": "menu.key",
-						"name": "Key for this menu",
-						"type": "key",
-						"words": "taste öffnen loom rechte umschalttaste",
-						"value": 229
-					},
-					{
-						"id": "menu.dim",
-						"name": "Darken the game behind",
-						"words": "abdunkeln hintergrund",
-						"min": 0,
-						"max": 90,
-						"step": 5,
-						"value": 50,
-						"unit": "%"
-					},
-					{
-						"id": "menu.blur",
-						"name": "Blur the game behind",
-						"words": "unschärfe weichzeichnen hintergrund",
-						"on": true
-					},
-					{
-						"id": "menu.motion",
-						"name": "Animations",
-						"words": "animationen bewegung",
-						"on": true
-					}
-				]
+				"id": "menu.key",
+				"name": "Key for this menu",
+				"type": "key",
+				"words": "taste öffnen loom rechte umschalttaste",
+				"value": 229
 			},
 			{
-				"name": "HUD style",
-				"options": [
-					{
-						"id": "hud.size",
-						"name": "Size of all HUD parts",
-						"words": "größe skalierung",
-						"min": 50,
-						"max": 200,
-						"step": 5,
-						"value": 100,
-						"unit": "%"
-					},
-					{
-						"id": "hud.back",
-						"name": "HUD background",
-						"words": "hintergrund deckkraft transparenz",
-						"min": 0,
-						"max": 100,
-						"step": 5,
-						"value": 55,
-						"unit": "%"
-					},
-					{
-						"id": "hud.color",
-						"name": "HUD color",
-						"type": "color",
-						"words": "farbe text",
-						"value": 4294967295
-					},
-					{
-						"id": "hud.shadow",
-						"name": "Shadow behind HUD text",
-						"words": "schatten lesbar"
-					}
-				]
+				"id": "menu.dim",
+				"name": "Darken the game behind",
+				"words": "abdunkeln hintergrund",
+				"min": 0,
+				"max": 90,
+				"step": 5,
+				"value": 50,
+				"unit": "%"
+			},
+			{
+				"id": "menu.blur",
+				"name": "Blur the game behind",
+				"words": "unschärfe weichzeichnen hintergrund",
+				"on": true
+			},
+			{
+				"id": "menu.motion",
+				"name": "Animations",
+				"words": "animationen bewegung",
+				"on": true
+			},
+			{
+				"id": "hud.size",
+				"name": "Size of all HUD parts",
+				"words": "größe skalierung",
+				"min": 50,
+				"max": 200,
+				"step": 5,
+				"value": 100,
+				"unit": "%"
+			},
+			{
+				"id": "hud.back",
+				"name": "HUD background",
+				"words": "hintergrund deckkraft transparenz",
+				"min": 0,
+				"max": 100,
+				"step": 5,
+				"value": 55,
+				"unit": "%"
+			},
+			{
+				"id": "hud.color",
+				"name": "HUD color",
+				"type": "color",
+				"words": "farbe text",
+				"value": 4294967295
+			},
+			{
+				"id": "hud.shadow",
+				"name": "Shadow behind HUD text",
+				"words": "schatten lesbar"
 			}
 		]
 	}

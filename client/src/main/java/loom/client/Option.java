@@ -3,14 +3,29 @@ package loom.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** One setting. Everything the menu, the search and the launcher know about it is in options.json. */
 public class Option {
-	public enum Type { TOGGLE, NUMBER, CHOICE, KEY, COLOR, TEXT, MACRO, BUTTON }
+	public enum Type { TOGGLE, NUMBER, CHOICE, KEY, COLOR, TEXT, MACRO, BUTTON, MANY }
+
+	/** A ready-made look: a name and the values of some settings. */
+	public record Style(String name, Map<Option, Double> values) {
+		public boolean is() {
+			return values.entrySet().stream().allMatch(e -> e.getKey().has(e.getValue()));
+		}
+		public void use() {
+			values.forEach(Option::set);
+		}
+	}
 
 	public final String id, name, where, words;
 	public final Type type;
 	public final List<Option> options = new ArrayList<>();
+	/** Ready-made looks, each with the settings it changes. The first one is the standard. */
+	public final List<Style> styles = new ArrayList<>();
+	/** Seen without opening everything, because it goes well with every style. */
+	public boolean quick;
 	public List<String> choices = List.of();
 	public double min, max = 1, step = 1, usual;
 	public String unit = "", zero = "";
@@ -41,9 +56,24 @@ public class Option {
 		this.type = type;
 	}
 
+	Option module() {
+		return parent == null ? this : parent.module();
+	}
+	boolean has(double v) {
+		return Math.abs(value - v) < 1e-6;
+	}
+	/** The style that is chosen, or null if the player made their own. */
+	public Style style() {
+		for (Style s : styles) if (s.is()) return s;
+		return null;
+	}
+	/** The color to draw with. Zero means that it follows another setting. */
+	public int color(int same) {
+		return value == 0 ? same : (int) (long) value;
+	}
 	/** The name below its feature, where "Zoom level" only has to say "Level". */
 	public String shortName() {
-		if (parent == null || !name.startsWith(parent.name + " ")) return name;
+		if (parent == null || parent.parent == null || !name.startsWith(parent.name + " ")) return name;
 		String rest = name.substring(parent.name.length() + 1);
 		return Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
 	}
@@ -85,6 +115,13 @@ public class Option {
 	void block(boolean on) {
 		blocked = on;
 		refresh();
+	}
+	/** Changes only what is seen, for a moment. Nothing is saved. */
+	double look(double v) {
+		double was = value;
+		value = v;
+		refresh();
+		return was;
 	}
 	void refresh() {
 		active = !blocked && !taken && (type != Type.TOGGLE || value != 0) && (parent == null || parent.active);

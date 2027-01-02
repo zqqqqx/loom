@@ -230,7 +230,7 @@ pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u
         .args(ready.jvm.iter().filter(|a| memory == 0 || !a.starts_with("-Xm")).map(|a| fill(a, &values)))
         .args((memory > 0).then(|| format!("-Xmx{memory}G")))
         .args(["-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8"])
-        .args(client.iter().flat_map(|c| [format!("-Dfabric.addMods={}", c.jar.display()), format!("-Dloom.settings={}", c.settings.display())]))
+        .args(client.iter().flat_map(|c| [format!("-Dfabric.addMods={}", c.jar.display()), format!("-Dloom.settings={}", c.settings.display()), format!("-Dloom.setups={}", crate::client::setups_file().display())]))
         // Not as an argument, those can be seen by every program.
         .envs(client.iter().map(|c| ("LOOM_BRIDGE", &c.bridge)))
         .arg(&ready.main_class)

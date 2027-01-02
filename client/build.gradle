@@ -8,6 +8,7 @@ layout.buildDirectory = file("build/${game}")
 
 // Only what really differs between the games lives in its own folder.
 sourceSets.main.java.srcDir "src/game-${game}/java"
+sourceSets.main.resources.srcDir "src/game-${game}/resources"
 
 dependencies {
 	minecraft "com.mojang:minecraft:${game}"

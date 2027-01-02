@@ -19,12 +19,16 @@ No ads, no news feed, no cosmetics.
 
 ## In the game
 
-Loom brings one small mod for Minecraft 26.3 and 26.4.1. Right Shift opens its menu: just type, and the search finds every setting of Loom and of Minecraft. Every feature can be switched off, and a pack can go without the mod.
+Loom brings one small mod for Minecraft 26.3 and 26.4.1. Right Shift opens its menu, also from the title screen and the server list. Click the search or just type, and it finds every setting of Loom and of Minecraft. Every feature can be switched off, and a pack can go without the mod.
 
-- **Quality of Life:** zoom, fullbright, clear view, low fire and shield, waypoints, saturation, shulker preview, locked slots, scoreboard, screenshot preview, auto reconnect, text shortcuts
-- **Chat:** mentions, highlights, filters, tabs, search, timestamps, long history
-- **PvP:** keystrokes, armor, potions, totems, crosshair, hit color, hitboxes, reach, combo, freelook, tiers
-- **Visuals:** block outline, loot beams, waving capes, time of day, clear weather
+Small live pictures show what a setting does before you use it. Most looks come as ready-made styles, and "My own" opens every detail. Whole setups (Clean, Minimal, PvP, Survival or your own) change everything at once.
+
+- **Visuals:** zoom, five kinds of motion blur, fullbright, low fire and shield, clear view, block outline, loot beams, waving capes, time of day, clear weather
+- **HUD:** keystrokes, armor, potions, totems, scoreboard, FPS, ping, position, day, clock, clicks, reach, combo. Drag, resize, add and remove them on the screen
+- **PvP:** crosshair, hitboxes that change their color in reach, hit color, freelook, tiers
+- **Chat:** mentions, highlights, filters, tabs, search, timestamps, long history, text shortcuts
+- **Inventory:** saturation, shulker preview, locked slots
+- **Tools:** waypoints, screenshot preview, auto reconnect
 
 Some servers forbid some of these. Loom knows the published rules of a few large ones and asks before you join. The rules of a server always come first, so check them yourself.
 

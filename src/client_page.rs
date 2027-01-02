@@ -52,10 +52,10 @@ impl App {
         let before = settings.clone();
         d.text(x, 478.0, Align2::LEFT_CENTER, 20.0, "Start from", 0.66);
         let mut right = x + w;
-        for (name, on) in client::SETUPS.iter().rev() {
-            let (clicked, left) = d.chip(name, right, 458.0);
+        for setup in client::list(&client::SETUPS).rev() {
+            let (clicked, left) = d.chip(setup["name"].as_str().unwrap_or_default(), right, 458.0);
             if clicked {
-                settings.start_from(on);
+                settings.start_from(setup);
                 self.inside.before = Some((file.clone(), before.clone(), settings.clone()));
             }
             right = left - 10.0;

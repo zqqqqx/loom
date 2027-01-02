@@ -1,6 +1,10 @@
 package loom.client.hud;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
+import loom.client.Keys;
 import loom.client.Option;
 import loom.client.Options;
 import loom.client.WorldData;
@@ -14,8 +18,37 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class Hud {
+	private static final Option DIRECTION = Options.get("position.way"), SECONDS = Options.get("clock.seconds");
+	private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("HH:mm"), LONG = DateTimeFormatter.ofPattern("HH:mm:ss");
 	public static final List<HudPart> PARTS = List.of(new Keystrokes(), new Armor(), new Potions(), new Board(), new Totems(),
-		new Value("reach", 70, "3.02 m", () -> Fight.reach() == 0 ? "" : String.format(java.util.Locale.ROOT, "%.2f m", Fight.reach())), new Value("combo", 120, "4 hits", () -> Fight.combo() < 2 ? "" : Fight.combo() + " hits"));
+		new Value("fps", 0, 0, 48, 40, "312", " fps", () -> Integer.toString(Minecraft.getInstance().getFps())),
+		new Value("ping", 0, 0, 200, 40, "24", " ms", Hud::ping),
+		new Value("position", 0, 0, 48, 84, "214 64 -88", "", Hud::position),
+		new Value("day", 0, 0, 48, 128, "Day 42, 18:10", "", Hud::day),
+		new Value("clock", 0, 0, 320, 40, "18:42", "", () -> LocalTime.now().format(SECONDS.active() ? LONG : SHORT)),
+		new Value("clicks", 0.5f, 0.5f, 0, 170, "11 | 3", "", () -> Keys.clicks(0) + " | " + Keys.clicks(1)),
+		new Value("reach", 0.5f, 0.5f, 0, 70, "3.02 m", "", () -> Fight.reach() == 0 ? "" : String.format(Locale.ROOT, "%.2f m", Fight.reach())),
+		new Value("combo", 0.5f, 0.5f, 0, 120, "4 hits", "", () -> Fight.combo() < 2 ? "" : Fight.combo() + " hits"));
+
+	private static String ping() {
+		var mc = Minecraft.getInstance();
+		// A world of one's own has no way to measure.
+		if (mc.getConnection() == null || mc.getSingleplayerServer() != null) return "";
+		var me = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+		return me == null || me.getLatency() <= 0 ? "" : Integer.toString(me.getLatency());
+	}
+	private static String position() {
+		var mc = Minecraft.getInstance();
+		// Servers can forbid coordinates the same way as in Minecraft.
+		if (mc.showOnlyReducedInfo()) return "";
+		var at = mc.player.blockPosition();
+		String way = DIRECTION.active() ? "  " + mc.player.getDirection().getName().substring(0, 1).toUpperCase(Locale.ROOT) : "";
+		return at.getX() + " " + at.getY() + " " + at.getZ() + way;
+	}
+	private static String day() {
+		long ticks = Minecraft.getInstance().level.getOverworldClockTime(), hour = Math.floorMod(ticks + 6000, 24000);
+		return String.format(Locale.ROOT, "Day %d, %02d:%02d", ticks / 24000 + 1, hour / 1000, hour % 1000 * 60 / 1000);
+	}
 	private static final Ui UI = new Ui();
 	/** What all parts together cost, in nanoseconds. Smoothed, for measuring. */
 	public static double cost;
@@ -30,7 +63,10 @@ public final class Hud {
 	static float back() {
 		return BACK.number() / 100;
 	}
-	static int color() {
+	static boolean shadow() {
+		return SHADOW.active();
+	}
+	public static int color() {
 		return (int) (long) COLOR.get();
 	}
 
@@ -44,7 +80,6 @@ public final class Hud {
 		if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;
 		long start = System.nanoTime();
 		UI.begin(g);
-		UI.shadow = SHADOW.active();
 		Points.draw(UI);
 		for (HudPart p : PARTS) if (p.option.active()) p.show(UI, false);
 		Shots.draw(UI);

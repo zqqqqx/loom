@@ -8,6 +8,7 @@ import loom.client.Options;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -32,6 +33,7 @@ public final class Ui {
 	public boolean pressed, down;
 	private final Minecraft mc = Minecraft.getInstance();
 	private Font font;
+	private final java.util.ArrayDeque<float[]> clips = new java.util.ArrayDeque<>();
 
 	public void begin(GuiGraphicsExtractor graphics) {
 		g = graphics;
@@ -144,6 +146,12 @@ public final class Ui {
 	public void sprite(Identifier sprite, float x, float y, float size) {
 		Game.sprite(g, sprite, px(x), px(y), px(size));
 	}
+	public void sprite(Identifier sprite, float x, float y, float size, float alpha) {
+		Game.sprite(g, sprite, px(x), px(y), px(size), alpha);
+	}
+	public void flame(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, float x, float y, float size) {
+		Game.sprite(g, sprite, px(x), px(y), px(x + size) - px(x));
+	}
 	/** A whole picture, stretched to the box. */
 	public void picture(Identifier name, float x, float y, float w, float h) {
 		g.blit(name, px(x), px(y), px(x + w), px(y + h), 0, 1, 0, 1);
@@ -167,11 +175,32 @@ public final class Ui {
 		pressed = false;
 		return true;
 	}
+	/** One inside another shows only what both share. */
 	public void clip(float x, float y, float w, float h) {
+		clips.push(new float[] { x, y, w, h });
 		g.enableScissor(px(x), px(y), px(x + w), px(y + h));
 	}
 	public void unclip() {
+		clips.pop();
 		g.disableScissor();
+	}
+	/** A 3D picture. `slot` names its place, every place needs its own. */
+	public void stage(Stage stage, Object slot, float x, float y, float w, float h) {
+		int x0 = px(x), y0 = px(y), x1 = px(x + w), y1 = px(y + h);
+		if (alpha <= 0 || x1 <= x0 || y1 <= y0) return;
+		var pose = new org.joml.Matrix3x2f(g.pose());
+		ScreenRectangle seen = null;
+		for (float[] c : clips) {
+			var one = new ScreenRectangle(px(c[0]), px(c[1]), px(c[2]), px(c[3])).transformMaxBounds(pose);
+			seen = seen == null ? one : seen.intersection(one);
+			if (seen == null) return;
+		}
+		var bounds = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0).transformMaxBounds(pose);
+		if (seen != null) bounds = seen.intersection(bounds);
+		if (bounds != null) mc.gameRenderer.gameRenderState().guiRenderState.addPicturesInPictureState(new Stage.Shot(stage, slot, pose, x0, y0, x1, y1, alpha, seen, bounds));
+	}
+	public void gradient(float x, float y, float w, float h, int top, int bottom) {
+		g.fillGradient(px(x), px(y), px(x + w), px(y + h), tone(top), tone(bottom));
 	}
 
 	/** Moves a value towards `goal`, the same on every frame rate. `time` is about how many seconds it takes. */
@@ -211,6 +240,31 @@ public final class Ui {
 	/** How the player's crosshair looks right now. */
 	public void crosshair(float x, float y) {
 		loom.client.pvp.Crosshair.paint(g, px(x), px(y), k, alpha);
+	}
+	/** Loom's name, 128 wide. */
+	public void mark(float x, float y, float woven) {
+		Mark.draw(g, px(x), px(y), Math.max(1, px(4)), woven, alpha);
+	}
+	/** The player wants no animations. */
+	public boolean still() {
+		return !MOTION.active();
+	}
+	/** Two sliders, for settings. */
+	public void sliders(float x, float y, int color) {
+		fill(x, y + 4, 20, 3, color);
+		fill(x + 12, y, 3, 11, color);
+		fill(x, y + 15, 20, 3, color);
+		fill(x + 5, y + 11, 3, 11, color);
+	}
+	public void plus(float x, float y, int color) {
+		fill(x, y + 7, 17, 3, color);
+		fill(x + 7, y, 3, 17, color);
+	}
+	public void cross(float x, float y, int color) {
+		for (int i = 0; i < 5; i++) {
+			fill(x + 3 * i, y + 3 * i, 4, 4, color);
+			fill(x + 12 - 3 * i, y + 3 * i, 4, 4, color);
+		}
 	}
 	public void chevron(float x, float y, boolean up, int color) {
 		for (int i = 0; i < 4; i++) {

@@ -9,6 +9,10 @@ import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -18,11 +22,14 @@ import net.minecraft.world.phys.Vec3;
 /** How the world looks: color of hits, hitboxes, the outline of blocks, light on loot, time and weather. */
 public final class Look {
 	private static final Option HIT = Options.get("hit"), HIT_COLOR = Options.get("hit.color"), HIT_STRENGTH = Options.get("hit.strength");
-	private static final Option BOX = Options.get("hitbox"), BOX_COLOR = Options.get("hitbox.color"), BOX_WIDTH = Options.get("hitbox.width"), BOX_PLAYERS = Options.get("hitbox.players");
+	private static final Option BOX = Options.get("hitbox"), BOX_COLOR = Options.get("hitbox.color"), BOX_WIDTH = Options.get("hitbox.width"), BOX_NEAR = Options.get("hitbox.near"), BOX_REACH = Options.get("hitbox.reach"), BOX_SHAPE = Options.get("hitbox.shape"), BOX_FILL = Options.get("hitbox.fill");
+	private static final Option PLAYERS = Options.get("hitbox.on.players"), ANIMALS = Options.get("hitbox.on.animals"), MONSTERS = Options.get("hitbox.on.monsters"), THINGS = Options.get("hitbox.on.items");
 	private static final Option LINE = Options.get("outline"), LINE_COLOR = Options.get("outline.color"), LINE_WIDTH = Options.get("outline.width"), LINE_FILL = Options.get("outline.fill");
 	private static final Option LOOT = Options.get("loot"), LOOT_FROM = Options.get("loot.from");
 	public static final Option LOOT_HEIGHT = Options.get("loot.height");
 	private static final Option TIME = Options.get("time"), HOUR = Options.get("time.hour"), CLEAR = Options.get("clear");
+	/** Uncommon, rare and epic. */
+	public static final int[] BEAMS = { 0xFFFFD479, 0xFF7FE3E0, 0xFFFF9AD5 };
 	private static final int USUAL = 0xB2FF0000;
 	private static int hit = USUAL;
 	/** Still used by the picture that is being drawn when the color changes. */
@@ -68,11 +75,41 @@ public final class Look {
 		}
 		// Servers can forbid hitboxes the same way as in Minecraft.
 		if (!BOX.active() || mc.level == null || mc.showOnlyReducedInfo()) return;
-		var style = GizmoStyle.stroke((int) (long) BOX_COLOR.get(), BOX_WIDTH.number());
 		for (var e : mc.level.entitiesForRendering()) {
-			if (e.isInvisible() || BOX_PLAYERS.active() && !(e instanceof Player) || e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) continue;
+			if (e.isInvisible() || !boxed(e) || e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) continue;
 			AABB box = e.getBoundingBox().move(e.getPosition(part).subtract(e.position()));
-			if (seen.isVisible(box)) Gizmos.cuboid(box, style);
+			if (seen.isVisible(box)) box(box, (int) (long) (BOX_REACH.active() && e != mc.player && reaches(mc.player, box) ? BOX_NEAR : BOX_COLOR).get());
+		}
+	}
+	public static boolean boxed(Entity e) {
+		return (switch (e) {
+			case Player p -> PLAYERS;
+			case Enemy m -> MONSTERS;
+			case LivingEntity l -> ANIMALS;
+			default -> THINGS;
+		}).active() && (e instanceof LivingEntity || e instanceof ItemEntity);
+	}
+	/** Whether a hit would count right now if the player aimed at it. Walls are not looked at. */
+	public static boolean reaches(Player me, AABB box) {
+		if (me == null) return false;
+		double far = me.entityInteractionRange();
+		return box.distanceToSqr(me.getEyePosition()) < far * far;
+	}
+	private static void box(AABB b, int color) {
+		float width = BOX_WIDTH.number();
+		if (BOX_FILL.get() > 0) Gizmos.cuboid(b, GizmoStyle.fill(Math.round(BOX_FILL.number() * 2.55f) << 24 | color & 0xFFFFFF));
+		if (BOX_SHAPE.get() == 0) {
+			Gizmos.cuboid(b, GizmoStyle.stroke(color, width));
+			return;
+		}
+		double[] x = { b.minX, b.maxX }, y = { b.minY, b.maxY }, z = { b.minZ, b.maxZ };
+		double part = Math.min(0.25, Math.min(b.getXsize(), b.getYsize()) * 0.35);
+		for (int i = 0; i < 8; i++) {
+			int a = i & 1, c = i >> 1 & 1, d = i >> 2;
+			Vec3 at = new Vec3(x[a], y[c], z[d]);
+			Gizmos.line(at, at.add(a == 0 ? part : -part, 0, 0), color, width);
+			Gizmos.line(at, at.add(0, c == 0 ? part : -part, 0), color, width);
+			Gizmos.line(at, at.add(0, 0, d == 0 ? part : -part), color, width);
 		}
 	}
 
@@ -81,11 +118,7 @@ public final class Look {
 		if (!LOOT.active()) return 0;
 		int rarity = stack.getRarity().ordinal();
 		if (rarity <= LOOT_FROM.get()) return 0;
-		return switch (rarity) {
-			case 1 -> 0xFFFFD479;
-			case 2 -> 0xFF7FE3E0;
-			default -> 0xFFFF9AD5;
-		};
+		return BEAMS[Math.min(rarity, 3) - 1];
 	}
 
 	public static long time(long ticks) {

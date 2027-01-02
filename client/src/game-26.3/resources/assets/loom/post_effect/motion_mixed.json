@@ -1,0 +1,110 @@
+{
+	"targets": {
+		"loom:mixed": {},
+		"loom:sum": {},
+		"loom:before": {
+			"persistent": true
+		}
+	},
+	"passes": [
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "loom:motion_natural",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "minecraft:main"
+				},
+				{
+					"sampler_name": "Depth",
+					"target": "minecraft:main",
+					"use_depth_buffer": true
+				}
+			],
+			"output": "loom:mixed",
+			"uniforms": {
+				"LoomMotion": [
+					{
+						"name": "Kept",
+						"type": "float",
+						"value": 0.0
+					}
+				]
+			}
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "loom:motion_trail",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "loom:mixed"
+				},
+				{
+					"sampler_name": "Before",
+					"target": "loom:before"
+				}
+			],
+			"output": "loom:sum",
+			"uniforms": {
+				"LoomMotion": [
+					{
+						"name": "Kept",
+						"type": "float",
+						"value": 0.0
+					}
+				]
+			}
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/blit",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "loom:sum"
+				}
+			],
+			"output": "loom:before",
+			"uniforms": {
+				"BlitConfig": [
+					{
+						"name": "ColorModulate",
+						"type": "vec4",
+						"value": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					}
+				]
+			}
+		},
+		{
+			"vertex_shader": "minecraft:core/screenquad",
+			"fragment_shader": "minecraft:post/blit",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "loom:sum"
+				}
+			],
+			"output": "minecraft:main",
+			"uniforms": {
+				"BlitConfig": [
+					{
+						"name": "ColorModulate",
+						"type": "vec4",
+						"value": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					}
+				]
+			}
+		}
+	]
+}

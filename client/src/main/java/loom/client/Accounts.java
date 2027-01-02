@@ -34,6 +34,10 @@ public final class Accounts {
 
 	private Accounts() { }
 
+	/** Whether the launcher that started the game is still there. */
+	public static boolean linked() {
+		return Bridge.open();
+	}
 	public static void ask(Account a) {
 		waiting = a.uuid;
 		problem = null;

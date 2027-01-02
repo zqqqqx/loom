@@ -1,5 +1,6 @@
 package loom.client.mixin;
 
+import loom.client.ui.Chip;
 import loom.client.Servers;
 import loom.client.play.Home;
 import net.minecraft.client.gui.components.Button;
@@ -10,6 +11,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(TitleScreen.class)
@@ -22,6 +24,7 @@ abstract class TitleMixin extends Screen {
 	private void loom$last(int top, int spacing, CallbackInfoReturnable<Integer> cir) {
 		// From here the way can lead to Realms, which is not the last server.
 		Servers.wasLive();
+		addRenderableWidget(Chip.loom(this));
 		int y = cir.getReturnValueI();
 		if (Home.hidesRealms()) {
 			for (var w : children()) {
@@ -37,5 +40,9 @@ abstract class TitleMixin extends Screen {
 			addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth("Back to " + last, 190)), b -> Home.join(this)).bounds(width / 2 - 100, y, 200, 20).build());
 		}
 		cir.setReturnValue(y);
+	}
+	@Inject(method = "tick", at = @At("HEAD"))
+	private void loom$place(CallbackInfo ci) {
+		Chip.settle(this);
 	}
 }

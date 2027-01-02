@@ -77,14 +77,18 @@ public final class Board extends HudPart {
 		return s == null ? 0 : (s.lines.size() + 1) * LINE + 2 * SIDE;
 	}
 	@Override
+	protected boolean boxed() {
+		return true;
+	}
+	@Override
 	protected void draw(Ui ui, boolean sample) {
 		Shown s = shown(sample);
-		ui.box(0, 0, s.width, height(sample), Ui.alpha(0xFF090A0C, Hud.back()));
-		ui.line(s.title, (s.width - ui.width(s.title, 3)) / 2, SIDE + 10, 3, Hud.color());
+		if (back() > 0) ui.box(0, 0, s.width, height(sample), Ui.alpha(0xFF090A0C, back()));
+		ui.line(s.title, (s.width - ui.width(s.title, 3)) / 2, SIDE + 10, 3, color());
 		float y = SIDE + LINE + 14;
 		for (Line l : s.lines) {
-			ui.line(l.name, SIDE, y, 3, Hud.color());
-			if (l.score != null) ui.line(l.score, s.width - SIDE - ui.width(l.score, 3), y, 3, Hud.color());
+			ui.line(l.name, SIDE, y, 3, color());
+			if (l.score != null) ui.line(l.score, s.width - SIDE - ui.width(l.score, 3), y, 3, color());
 			y += LINE;
 		}
 	}

@@ -3,13 +3,21 @@ package loom.client.ui;
 import com.mojang.blaze3d.platform.InputConstants;
 import loom.client.Keys;
 import loom.client.Option;
+import loom.client.Options;
+import loom.client.hud.Hud;
 
 /** Draws settings with their controls. The menu, the search and the screen editor share this. */
 final class Rows {
-	/** The slider being dragged and the key being chosen. */
-	Option dragging, binding, typing;
-	/** The whole text is selected, so typing replaces it. */
-	boolean fresh;
+	static final float LINE = 60;
+	/** The slider being dragged, the key being chosen, the color being mixed. */
+	Option dragging, binding, mixing;
+	private Option typing;
+	private final Field field = new Field(250);
+	/** The feature that shows all its settings although it has a ready-made look. */
+	Option own;
+	/** Hue, saturation and brightness of the color being mixed. They stay while a color is black or grey. */
+	private final float[] hsv = new float[3];
+	private int square;
 	private final Ui ui;
 
 	Rows(Ui ui) {
@@ -19,23 +27,23 @@ final class Rows {
 	/** One line. With `found`, the name shows what matched and where the setting lives. Returns true if the name was clicked. */
 	boolean row(Option o, float x, float y, float w, float height, String found, boolean chosen, boolean more, boolean open) {
 		float mid = y + height / 2;
-		boolean over = ui.over(x - 24, y, w + 48, height);
-		float lit = ui.move("row" + o.id, chosen ? 1 : over ? 0.55f : 0, 0.1f);
-		if (lit > 0) ui.box(x - 24, y, w + 48, height, Ui.alpha(Ui.WHITE, 0.09f * lit));
+		boolean over = ui.over(x - 20, y, w + 40, height);
+		float lit = ui.move("row" + o.id, chosen ? 1 : open ? 0.8f : over ? 0.5f : 0, 0.1f);
+		if (lit > 0) ui.box(x - 20, y, w + 40, height, Ui.alpha(Ui.WHITE, 0.09f * lit));
 		boolean off = o.type == Option.Type.TOGGLE && o.get() == 0;
 		int tone = off ? Ui.FAINT : Ui.WHITE;
-		float room = w - (o.type == Option.Type.NUMBER ? 450 : 160);
+		float room = w - taken(o) - 24;
 		if (found == null) {
 			String note = o.blocked() ? "Off on this server" : o.note;
 			ui.text(ui.fit(o.shortName(), room, 3), x, note.isEmpty() ? mid : mid - 11, 3, tone);
 			if (!note.isEmpty()) ui.text(ui.fit(note, room, 2), x, mid + 15, 2, o.blocked() ? 0xFFFFD479 : Ui.FAINT);
-			if (more) ui.chevron(x + w - 80, mid, open, Ui.FAINT);
+			if (more) ui.chevron(x + w - 76, mid, open, Ui.FAINT);
 		} else {
 			marked(ui.fit(o.name, room, 3), found, x, mid - 15);
 			ui.text(ui.fit(o.where, room, 2), x, mid + 18, 2, Ui.FAINT);
 		}
 		control(o, x + w, mid);
-		return ui.hit(x - 24, y, w + 48, height);
+		return ui.hit(x - 20, y, w + 40, height);
 	}
 	private void marked(String name, String found, float x, float y) {
 		int at = found.isEmpty() ? -1 : name.toLowerCase(java.util.Locale.ROOT).indexOf(found);
@@ -49,6 +57,26 @@ final class Rows {
 		ui.text(name.substring(at + found.length()), x + ui.width(a + b, 3), y, 3, Ui.GREY);
 	}
 
+	/** Width of the control on the right. */
+	private float taken(Option o) {
+		return switch (o.type) {
+			case TOGGLE -> 90;
+			case NUMBER -> 420;
+			case CHOICE -> chips(o) ? wide(o.choices) : 200;
+			case MANY -> wide(o.options.stream().map(c -> c.name).toList());
+			case COLOR -> (COLORS.length + 1) * 42 + (o.zero.isEmpty() ? 0 : 42);
+			default -> 180;
+		};
+	}
+	private static boolean chips(Option o) {
+		return o.choices.size() <= 5;
+	}
+	private float wide(java.util.List<String> names) {
+		float w = -8;
+		for (String n : names) w += ui.width(n, 2) + 32 + 8;
+		return w;
+	}
+
 	/** Draws the control with its right edge at `right`. */
 	private void control(Option o, float right, float mid) {
 		switch (o.type) {
@@ -58,11 +86,28 @@ final class Rows {
 			}
 			case NUMBER -> {
 				ui.right(ui.fit(o.shown(), 130, 3), right, mid, 3, Ui.WHITE);
-				if (slider(o, right - 420, mid, 270, o.part())) o.setPart(part(right - 420, 270));
+				if (slider(o, right - 410, mid, 270, o.part())) o.setPart(part(right - 410, 270));
 			}
 			case CHOICE -> {
-				float w = ui.width(o.shown(), 3) + 36;
-				if (chip(o, o.shown(), right, mid, w, false)) o.turn(1);
+				if (chips(o)) {
+					float x = right - wide(o.choices);
+					for (int i = 0; i < o.choices.size(); i++) {
+						float w = ui.width(o.choices.get(i), 2) + 32;
+						if (pick(o.id + i, o.choices.get(i), x, mid, w, o.get() == i)) o.set(i);
+						x += w + 8;
+					}
+				} else {
+					float w = ui.width(o.shown(), 3) + 36;
+					if (chip(o, o.shown(), right, mid, w, false)) o.turn(1);
+				}
+			}
+			case MANY -> {
+				float x = right - taken(o);
+				for (Option c : o.options) {
+					float w = ui.width(c.name, 2) + 32;
+					if (pick(c.id, c.name, x, mid, w, c.get() != 0)) c.turn(1);
+					x += w + 8;
+				}
 			}
 			case KEY, MACRO -> {
 				boolean asks = binding == o;
@@ -73,11 +118,15 @@ final class Rows {
 			case BUTTON -> {
 				if (chip(o, "Open", right, mid, ui.width("Open", 3) + 36, false)) o.run.run();
 			}
-			case COLOR -> {
-				ui.box(right - 44, mid - 14, 44, 28, Ui.alpha(Ui.WHITE, 0.3f));
-				ui.fill(right - 41, mid - 11, 38, 22, (int) (long) o.get());
-			}
+			case COLOR -> colors(o, right, mid);
 		}
+	}
+	/** One of several answers next to each other. */
+	private boolean pick(String id, String text, float x, float mid, float w, boolean on) {
+		float lit = ui.move("p" + id, on ? 1 : 0, 0.1f), over = !on && ui.over(x, mid - 20, w, 40) ? 0.08f : 0;
+		ui.box(x, mid - 20, w, 40, Ui.alpha(Ui.WHITE, 0.1f + over + 0.9f * lit));
+		ui.middle(text, x + w / 2, mid, 2, lit > 0.5f ? Ui.DARK : Ui.WHITE);
+		return ui.hit(x, mid - 20, w, 40);
 	}
 	private boolean chip(Option o, String text, float right, float mid, float w, boolean lit) {
 		float hover = ui.move("c" + o.id, lit ? 1 : ui.over(right - w, mid - 22, w, 44) ? 0.4f : 0, 0.1f);
@@ -111,76 +160,166 @@ final class Rows {
 		return true;
 	}
 
-	static final int[] COLORS = { 0xFFFFFFFF, 0xFFFFD479, 0xFFFFA05C, 0xFFFF7A7A, 0xFFFF9AD5, 0xFFC7A0FF, 0xFF8FB8FF, 0xFF7FE3E0, 0xFF8FE08A };
-	/** A line of colors under a color setting. */
-	void colors(Option o, float x, float y, float w) {
-		float size = 32, gap = 14;
-		for (int i = 0; i < COLORS.length; i++) {
-			float cx = x + i * (size + gap);
-			boolean on = (int) (long) o.get() == COLORS[i];
-			if (on) ui.frame(cx - 5, y - 5, size + 10, size + 10, Ui.WHITE);
-			ui.fill(cx, y, size, size, COLORS[i]);
-			if (ui.hit(cx - 5, y - 5, size + 10, size + 10)) o.set(COLORS[i] & 0xFFFFFFFFL);
+	static final int[] COLORS = { 0xFFFFFFFF, 0xFFFFD479, 0xFFFFA05C, 0xFFFF5C5C, 0xFFFF9AD5, 0xFFC7A0FF, 0xFF8FB8FF, 0xFF7FE3E0, 0xFF8FE08A };
+	/** Ready colors, and a last one to mix anything else. */
+	private void colors(Option o, float right, float mid) {
+		float size = 30, step = 42, x = right - taken(o) + 12;
+		int now = (int) (long) o.get();
+		boolean other = now != 0;
+		if (!o.zero.isEmpty()) {
+			// Follows the color of the whole HUD.
+			swatch(x, mid, size, Hud.color(), now == 0);
+			ui.text("=", x + 11, mid + 1, 2, Ui.DARK);
+			if (ui.hit(x - 5, mid - 20, size + 10, 40)) o.set(0);
+			x += step;
 		}
+		for (int c : COLORS) {
+			swatch(x, mid, size, c, now == c);
+			other &= now != c;
+			if (ui.hit(x - 5, mid - 20, size + 10, 40)) o.set(c & 0xFFFFFFFFL);
+			x += step;
+		}
+		swatch(x, mid, size, other ? now : Ui.alpha(Ui.WHITE, 0.14f), other || mixing == o);
+		if (!other) ui.plus(x + 7, mid - 8, Ui.WHITE);
+		if (ui.hit(x - 5, mid - 20, size + 10, 40)) {
+			mixing = mixing == o ? null : o;
+			if (mixing != null) split(now == 0 ? Hud.color() : now);
+		}
+	}
+	private void swatch(float x, float mid, float size, int color, boolean on) {
+		if (on) ui.frame(x - 5, mid - size / 2 - 5, size + 10, size + 10, Ui.WHITE);
+		ui.fill(x, mid - size / 2, size, size, color);
+	}
+	private void split(int color) {
+		java.awt.Color.RGBtoHSB(color >> 16 & 255, color >> 8 & 255, color & 255, hsv);
+	}
+	private void mixer(Option o, float x, float y, float w) {
+		float h = 120, side = w - 60;
+		int steps = 64;
+		for (int i = 0; i < steps; i++) ui.gradient(x + side * i / steps, y, side / steps + 1, h, java.awt.Color.HSBtoRGB(hsv[0], (i + 0.5f) / steps, 1), 0xFF000000);
+		for (int i = 0; i < 24; i++) ui.gradient(x + w - 40, y + h * i / 24, 40, h / 24 + 1, java.awt.Color.HSBtoRGB(i / 24f, 1, 1), java.awt.Color.HSBtoRGB((i + 1) / 24f, 1, 1));
+		if (ui.hit(x, y, side, h)) square = 1;
+		else if (ui.hit(x + w - 40, y, 40, h)) square = 2;
+		if (!ui.down) square = 0;
+		if (square == 1) {
+			hsv[1] = Math.clamp((ui.mx - x) / side, 0, 1);
+			hsv[2] = 1 - Math.clamp((ui.my - y) / h, 0, 1);
+		}
+		if (square == 2) hsv[0] = Math.clamp((ui.my - y) / h, 0, 0.999f);
+		if (square != 0) o.set(java.awt.Color.HSBtoRGB(hsv[0], hsv[1], hsv[2]) & 0xFFFFFFFFL);
+		ui.frame(x + side * hsv[1] - 7, y + h * (1 - hsv[2]) - 7, 14, 14, hsv[2] > 0.5f ? 0xFF000000 : Ui.WHITE);
+		ui.fill(x + w - 44, y + h * hsv[0] - 2, 48, 4, Ui.WHITE);
 	}
 
 	static boolean opens(Option o) {
-		return !o.options.isEmpty();
+		return !o.options.isEmpty() || Preview.has(o);
 	}
-	/** Height of what belongs under the line: the colors, or a field to type in. */
-	static float below(Option o) {
+	/** Height of what belongs under the line: a color to mix, or a field to type in. */
+	float below(Option o) {
 		return switch (o.type) {
-			case COLOR -> 52;
+			case COLOR -> mixing == o ? 136 : 0;
 			case TEXT, MACRO -> 62;
 			default -> 0;
 		};
 	}
 	void drawBelow(Option o, float x, float y, float w) {
-		if (o.type == Option.Type.COLOR) colors(o, x, y + 2, w);
-		else if (below(o) > 0) field(o, x, y - 8, w);
+		if (below(o) == 0) return;
+		if (o.type == Option.Type.COLOR) mixer(o, x, y + 4, w);
+		else field(o, x, y - 4, w);
 	}
+
+	/** Everything that unfolds below a feature: its picture, the ready-made looks and its settings. Returns the height. */
+	float inside(Option o, float x, float y, float w, float picture) {
+		float top = y;
+		if (Preview.has(o) && picture > 0) {
+			Preview.draw(ui, o, "big", x, y, w, picture, false);
+			y += picture + 20;
+		}
+		Option.Style now = o.style();
+		if (!o.styles.isEmpty()) {
+			int n = o.styles.size() + 1;
+			float tile = Math.min(184, (w - (n - 1) * 16) / n), h = tile * 0.62f, gap = Math.min(22, (w - n * tile) / (n - 1));
+			for (int i = 0; i < n; i++) {
+				float tx = x + i * (tile + gap);
+				Option.Style s = i < n - 1 ? o.styles.get(i) : null;
+				boolean on = s == null ? now == null : s == now;
+				if (s != null) Options.as(s.values(), () -> Preview.draw(ui, o, o.id + s.name(), tx, top(o, top, picture), tile, h, true));
+				else {
+					ui.fill(tx, y, tile, h, Ui.alpha(Ui.WHITE, 0.06f));
+					ui.sliders(tx + tile / 2 - 10, y + h / 2 - 11, Ui.WHITE);
+				}
+				float over = ui.move("tile" + o.id + i, on ? 1 : ui.over(tx, y, tile, h + 30) ? 0.45f : 0, 0.1f);
+				if (over > 0) {
+					int c = Ui.alpha(Ui.WHITE, over);
+					ui.frame(tx - 4, y - 4, tile + 8, h + 8, c);
+					ui.frame(tx - 3, y - 3, tile + 6, h + 6, c);
+				}
+				ui.middle(s == null ? "My own" : s.name(), tx + tile / 2, y + h + 20, 2, on ? Ui.WHITE : Ui.GREY);
+				if (ui.hit(tx, y, tile, h + 30)) {
+					if (s != null) {
+						s.use();
+						own = null;
+					} else own = own == o ? null : o;
+				}
+			}
+			y += h + 44;
+		}
+		// Switched off, the settings step back but the pictures still show what it would look like.
+		float alpha = ui.alpha;
+		if (o.type == Option.Type.TOGGLE && o.get() == 0) ui.alpha *= 0.5f;
+		// With a ready-made look only what goes with every look is there.
+		boolean all = o.styles.isEmpty() || now == null || own == o;
+		for (Option c : o.options) {
+			if (!all && !c.quick) continue;
+			row(c, x, y, w, LINE, null, false, false, false);
+			drawBelow(c, x, y + LINE, w);
+			y += LINE + below(c);
+		}
+		ui.alpha = alpha;
+		return y - top + 10;
+	}
+	private static float top(Option o, float top, float picture) {
+		return Preview.has(o) && picture > 0 ? top + picture + 20 : top;
+	}
+
 	void field(Option o, float x, float y, float w) {
 		boolean on = typing == o;
 		float lit = ui.move("f" + o.id, on ? 1 : ui.over(x, y, w, 52) ? 0.4f : 0, 0.1f);
 		ui.box(x, y, w, 52, Ui.alpha(Ui.WHITE, 0.07f + 0.07f * lit));
-		String text = o.text();
-		float room = w - 40;
-		// The end stays visible while typing.
-		while (on && ui.width(text, 3) > room) text = text.substring(1);
-		if (on && fresh) ui.fill(x + 15, y + 11, ui.width(text, 3) + 6, 30, Ui.alpha(Ui.WHITE, 0.25f));
-		if (text.isEmpty() && !on) ui.text(ui.fit(o.hint, room, 3), x + 18, y + 26, 3, Ui.alpha(Ui.WHITE, 0.3f));
-		else ui.text(ui.fit(text, room, 3), x + 18, y + 26, 3, Ui.WHITE);
-		if (on && System.nanoTime() / 530_000_000 % 2 == 0) ui.fill(x + 20 + ui.width(text, 3), y + 14, 3, 24, Ui.WHITE);
-		if (ui.hit(x, y, w, 52)) {
-			typing = o;
-			fresh = false;
+		if (on) {
+			field.draw(ui, x + 18, y + 26, w - 40, o.hint, x, w);
+			if (!field.focused) typing = null;
+			return;
 		}
-		else if (on && ui.pressed) typing = null;
+		if (o.text().isEmpty()) ui.text(ui.fit(o.hint, w - 40, 3), x + 18, y + 26, 3, Ui.alpha(Ui.WHITE, 0.3f));
+		else ui.text(ui.fit(o.text(), w - 40, 3), x + 18, y + 26, 3, Ui.WHITE);
+		// The same click also puts the cursor where it belongs, one picture later.
+		if (ui.pressed && ui.over(x, y, w, 52)) {
+			ui.pressed = false;
+			edit(o, false);
+		}
+	}
+	boolean editing() {
+		return typing != null;
+	}
+	/** Starts typing. With `fresh`, the first letter replaces everything. */
+	void edit(Option o, boolean fresh) {
+		typing = o;
+		if (o == null) return;
+		field.set(o.text());
+		if (fresh) field.all();
+		field.focused = true;
 	}
 	/** Keys for the open field. Returns true if the field took it. */
 	boolean type(net.minecraft.client.input.KeyEvent event) {
 		if (typing == null) return false;
-		String text = typing.text();
-		switch (event.key()) {
-			case InputConstants.KEY_ESCAPE, InputConstants.KEY_RETURN -> typing = null;
-			case InputConstants.KEY_BACKSPACE -> {
-				if (!text.isEmpty()) typing.text(fresh || event.hasControlDown() ? "" : text.substring(0, text.offsetByCodePoints(text.length(), -1)));
-				fresh = false;
-			}
-			default -> {
-				if (event.isPaste()) add(net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard());
-			}
-		}
+		if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) typing = null;
+		else if (field.key(event)) typing.text(field.text());
 		return true;
 	}
 	boolean type(net.minecraft.client.input.CharacterEvent event) {
 		if (typing == null) return false;
-		if (event.isAllowedChatCharacter()) add(event.codepointAsString());
+		if (field.type(event)) typing.text(field.text());
 		return true;
-	}
-	private void add(String more) {
-		String all = (fresh ? "" : typing.text()) + more.replaceAll("[\\r\\n]", " ");
-		fresh = false;
-		typing.text(all.length() > 250 ? all.substring(0, 250) : all);
 	}
 }

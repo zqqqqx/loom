@@ -26,6 +26,7 @@ public final class ClientTest implements FabricClientGameTest {
 				test.waitTicks(40);
 				more(part, world);
 			}
+			if (part.equals("menu") || part.equals("title")) new MenuTest(new Steps(test), null).title();
 			if (part.equals("life") || part.equals("title")) new TitleTest(new Steps(test)).run();
 			return;
 		}
@@ -47,7 +48,7 @@ public final class ClientTest implements FabricClientGameTest {
 			test.waitForScreen(MenuScreen.class);
 			test.waitTicks(10);
 			shot("menu");
-			click(1000, 405);
+			click(700, 258);
 			test.waitTicks(10);
 			shot("menu-open");
 			in.typeChars("zoom");
@@ -67,10 +68,11 @@ public final class ClientTest implements FabricClientGameTest {
 			in.pressKey(InputConstants.KEY_ESCAPE);
 			in.pressKey(InputConstants.KEY_RETURN);
 			in.pressKey(InputConstants.KEY_RIGHT);
-			check(Options.get("life").active(), "Enter and arrows change nothing without a search");
+			check(Options.get("visuals").active(), "Enter and arrows change nothing without a search");
 
 			in.typeChars("render distance");
 			int far = test.computeOnClient(mc -> mc.options.renderDistance().get());
+			in.pressKey(InputConstants.KEY_DOWN);
 			in.pressKey(InputConstants.KEY_RIGHT);
 			check(test.computeOnClient(mc -> mc.options.renderDistance().get()) == far + 1, "an arrow moves Minecraft's sliders by one");
 			in.pressKey(InputConstants.KEY_ESCAPE);
@@ -106,7 +108,7 @@ public final class ClientTest implements FabricClientGameTest {
 
 			test.setScreen(() -> new HudScreen(null));
 			test.waitTicks(5);
-			at(145, 110);
+			at(145, 165);
 			in.holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
 			test.waitTicks(2);
 			at(400, 500);
@@ -120,7 +122,7 @@ public final class ClientTest implements FabricClientGameTest {
 			click(900, 505);
 			test.waitTicks(5);
 			shot("hud-settings");
-			click(1230, 78);
+			click(1100, 78);
 			test.waitTicks(2);
 			test.setScreen(() -> null);
 
@@ -163,6 +165,14 @@ public final class ClientTest implements FabricClientGameTest {
 		if (which.equals("fight")) fight.fight();
 		if (which.equals("fight") || which.equals("cape")) fight.cape();
 		if (which.equals("fight") || which.equals("look")) fight.look();
+		var menu = new MenuTest(steps, world);
+		if (which.equals("menu")) {
+			menu.menu();
+			menu.motion();
+		}
+		if (which.equals("motion")) menu.motion();
+		if (which.equals("speed")) menu.speed();
+		if (which.equals("menu") || which.equals("pictures")) menu.pictures(true);
 	}
 
 	private static java.nio.file.Path config() {
@@ -208,10 +218,10 @@ public final class ClientTest implements FabricClientGameTest {
 				this.in.pressKey(InputConstants.KEY_RSHIFT);
 				test.waitTicks(10);
 				check(!loom.client.Accounts.list.isEmpty(), "knows the accounts");
-				click(1480, 232);
+				click(1500, 168);
 				test.waitTicks(4);
 				shot("accounts");
-				click(1300, 356);
+				click(1300, 312);
 				String line = next(asked);
 				check(line.contains("switch") && line.contains(second), "asks for the second account");
 				out.println("{\"session\":{\"name\":\"Second\",\"uuid\":\"" + second + "\",\"token\":\"none\"}}");
