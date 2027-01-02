@@ -127,6 +127,14 @@ public final class Ui {
 		g.text(font, text, 0, 0, tone(color), shadow);
 		g.pose().popMatrix();
 	}
+	/** From here on `letter` counts in pixels of the font, until the pose is popped. */
+	public void letters() {
+		g.pose().pushMatrix();
+		g.pose().scale(3 * k);
+	}
+	public void letter(Component text, int x, int y, int color) {
+		g.text(font, text, x, y, tone(color), shadow);
+	}
 	public float width(Component text, float size) {
 		return font.width(text) * scale(size) / k;
 	}

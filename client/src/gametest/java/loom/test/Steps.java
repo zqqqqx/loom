@@ -16,8 +16,10 @@ final class Steps {
 		this.test = test;
 		in = test.getInput();
 	}
-	void shot(String name) {
-		System.out.println("LOOM shot " + test.takeScreenshot("loom-" + name));
+	java.nio.file.Path shot(String name) {
+		var file = test.takeScreenshot("loom-" + name);
+		System.out.println("LOOM shot " + file);
+		return file;
 	}
 	/** The picture as it was on the screen. The other way leaves out shapes like hitboxes, also Minecraft's own. */
 	void real(String name) {

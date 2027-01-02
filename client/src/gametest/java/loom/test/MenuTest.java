@@ -158,6 +158,46 @@ final class MenuTest {
 		editor();
 	}
 
+	/** A scoreboard like those of big servers: a logo, and a frame of one strip per line that lies left of the text's place. */
+	void board() {
+		String font = ",font:\"loom-client-test:board\"}";
+		for (String c : List.of("objectives add smp dummy {text:\"<@\"" + font, "objectives modify smp numberformat blank", "objectives setdisplay sidebar smp")) world.getServer().runCommand("scoreboard " + c);
+		for (int i = 1; i < 6; i++) {
+			world.getServer().runCommand("scoreboard players set L" + i + " smp " + (9 - i));
+			world.getServer().runCommand("scoreboard players display name L" + i + " smp [{text:\"<#>\"" + font + ",{text:\"Kills " + i + "\"},{text:\"=\"" + font + "]");
+		}
+		s.test.waitTicks(10);
+		var board = Hud.PARTS.get(3);
+		float[] size = s.ask(mc -> new float[] { board.width(false), board.high() });
+		// 23 pixels of the logo above the first line, then the title's line and five more.
+		check(size[0] >= 121 * 3 && size[0] < 150 * 3 && size[1] == (23 + 6 * 9) * 3, "logo and frame belong to the scoreboard: " + size[0] + " x " + size[1]);
+		for (int percent : new int[] { 100, 115, 130 }) {
+			s.run(mc -> Options.get("board.size").set(percent));
+			s.test.waitTicks(3);
+			int rows = 0, gaps = 0, high = Math.round(5 * 27 * percent / 100f);
+			try {
+				var picture = javax.imageio.ImageIO.read(s.shot("board-" + percent).toFile());
+				// Through the frame's left border.
+				int x = Math.round(1920 - 12 - size[0] * percent / 100) + 3, first = -1, last = 0;
+				for (int y = 0; y < 1080; y++) if ((picture.getRGB(x, y) & 0xFFFFFF) == 0x8C50DC) {
+					if (first < 0) first = y;
+					last = y;
+					rows++;
+				}
+				gaps = last - first + 1 - rows;
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			check(gaps == 0 && Math.abs(rows - high) <= 1, "the frame has no gaps at " + percent + " %: " + rows + " of " + high + ", " + gaps + " missing");
+		}
+		s.run(mc -> Options.get("board.size").set(100));
+		s.test.setScreen(() -> new HudScreen(null));
+		s.test.waitTicks(20);
+		s.shot("board-editor");
+		s.test.setScreen(() -> null);
+		world.getServer().runCommand("scoreboard objectives remove smp");
+	}
+
 	private void editor() {
 		world.getServer().runCommand("scoreboard objectives add money dummy \"SkyWorld\"");
 		world.getServer().runCommand("scoreboard players set Legend money 12");

@@ -1,0 +1,30 @@
+{
+ "providers": [
+  {
+   "type": "space",
+   "advances": {
+    "<": -121,
+    ">": -117,
+    "=": 130
+   }
+  },
+  {
+   "type": "bitmap",
+   "file": "loom-client-test:font/strip.png",
+   "height": 9,
+   "ascent": 7,
+   "chars": [
+    "#"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "loom-client-test:font/logo.png",
+   "height": 30,
+   "ascent": 30,
+   "chars": [
+    "@"
+   ]
+  }
+ ]
+}

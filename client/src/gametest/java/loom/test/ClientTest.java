@@ -171,6 +171,7 @@ public final class ClientTest implements FabricClientGameTest {
 			menu.menu();
 			menu.motion();
 		}
+		if (which.equals("menu") || which.equals("board")) menu.board();
 		if (which.equals("motion")) menu.motion();
 		if (which.equals("speed")) menu.speed();
 		if (which.equals("menu") || which.equals("pictures")) menu.pictures(true);
