@@ -16,6 +16,7 @@ mod jar;
 mod library;
 mod logs;
 mod modrinth;
+mod music;
 mod net;
 mod packs;
 mod pages;

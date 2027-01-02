@@ -17,6 +17,8 @@ pub enum Said {
     Switch(String),
     /// Plays as the account with this id from now on.
     Playing(String),
+    /// Shows lyrics, or no longer does.
+    Music(bool),
     /// Changed the settings file.
     Saved,
     /// Wants this picture in the clipboard.
@@ -94,6 +96,8 @@ fn listen(mut reader: BufReader<TcpStream>, hear: &dyn Fn(Said)) {
             hear(Said::Playing(id));
         } else if let Some(path) = text("copy") {
             hear(Said::Copy(path.into()));
+        } else if let Some(yes) = m["music"].as_bool() {
+            hear(Said::Music(yes));
         } else if m["saved"] == true {
             hear(Said::Saved);
         }

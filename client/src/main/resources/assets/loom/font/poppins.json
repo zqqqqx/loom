@@ -1,0 +1,18 @@
+{
+	"providers": [
+		{
+			"type": "ttf",
+			"file": "loom:poppins.ttf",
+			"size": 10,
+			"oversample": 8,
+			"shift": [
+				0,
+				1
+			]
+		},
+		{
+			"type": "reference",
+			"id": "minecraft:default"
+		}
+	]
+}

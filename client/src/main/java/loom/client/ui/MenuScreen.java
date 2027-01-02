@@ -12,6 +12,7 @@ import loom.client.Option;
 import loom.client.Options;
 import loom.client.Setups;
 import loom.client.look.Look;
+import loom.client.lyrics.Lyrics;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -55,6 +56,7 @@ public final class MenuScreen extends Game.LoomScreen {
 	@Override
 	protected void draw(GuiGraphicsExtractor g) {
 		Look.update();
+		Options.get("lyrics").note = Lyrics.status();
 		// Without a world there is nothing behind the menu.
 		if (minecraft.level == null) panorama(g);
 		// Behind everything that follows. The game allows this once per picture.

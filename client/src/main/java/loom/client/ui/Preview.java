@@ -13,6 +13,7 @@ import loom.client.hud.HudPart;
 import loom.client.items.Food;
 import loom.client.look.Beam;
 import loom.client.look.Look;
+import loom.client.lyrics.Lyrics;
 import loom.client.look.Motion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
@@ -44,6 +45,7 @@ final class Preview {
 		ALL.put("fog", Preview::fog);
 		ALL.put("outline", Preview::outline);
 		ALL.put("loot", Preview::loot);
+		ALL.put("lyrics", Preview::lyrics);
 		ALL.put("cape", Preview::cape);
 		ALL.put("tag", (ui, slot, x, y, w, h, time, small) -> named(ui, slot, x, y, w, h, Component.literal(Minecraft.getInstance().getUser().getName())));
 		ALL.put("time", Preview::time);
@@ -307,6 +309,19 @@ final class Preview {
 			});
 		}
 		ui.stage(s, slot, x, y, w, h);
+	}
+	private static void lyrics(Ui ui, Object slot, float x, float y, float w, float h, float time, boolean small) {
+		ui.gradient(x, y, w, h, NIGHT, DUSK);
+		Object look = Lyrics.look();
+		// The small ones stand still at a moment that shows their kind.
+		double at = small ? 1.75 : time;
+		ui.stage(new Stage(key("lyrics", look, at), new Vec3(0, 2.2, -5), new Vec3(0, 3.4, 6), 40).add(Props.meadow(NIGHT_LOW)).add((pose, nodes, camera) -> {
+			pose.translate(0, 4.2, 4);
+			pose.rotate(new org.joml.Quaternionf().rotationY((float) Math.PI));
+			float size = small ? 0.08f : 0.13f;
+			pose.scale(size, -size, size);
+			Lyrics.example(pose, nodes, at, look);
+		}), slot, x, y, w, h);
 	}
 	private static void time(Ui ui, Object slot, float x, float y, float w, float h, float time, boolean small) {
 		float hour = Options.get("time.hour").number(), sun = (float) -Math.cos(hour / 24 * 2 * Math.PI), light = Math.clamp(sun * 2.5f + 0.35f, 0, 1), dusk = Math.max(0, 1 - Math.abs(sun) * 3.2f);

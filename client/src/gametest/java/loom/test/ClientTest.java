@@ -166,6 +166,7 @@ public final class ClientTest implements FabricClientGameTest {
 		if (which.equals("fight") || which.equals("shield")) fight.shield();
 		if (which.equals("fight") || which.equals("cape")) fight.cape();
 		if (which.equals("fight") || which.equals("look")) fight.look();
+		if (which.equals("lyrics")) new LyricsTest(steps, world).run();
 		var menu = new MenuTest(steps, world);
 		if (which.equals("menu")) {
 			menu.menu();

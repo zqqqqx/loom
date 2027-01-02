@@ -11,6 +11,7 @@ import loom.client.WorldData;
 import loom.client.play.Points;
 import loom.client.play.Shots;
 import loom.client.look.Look;
+import loom.client.lyrics.Lyrics;
 import loom.client.pvp.Fight;
 import loom.client.ui.HudScreen;
 import loom.client.ui.Ui;
@@ -77,8 +78,10 @@ public final class Hud {
 		WorldData.now();
 		Look.update();
 		Points.watch(mc.player);
+		Lyrics.update();
 		if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;
 		long start = System.nanoTime();
+		Lyrics.flat(g);
 		UI.begin(g);
 		Points.draw(UI);
 		for (HudPart p : PARTS) if (p.option.active()) p.show(UI, false);

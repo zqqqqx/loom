@@ -1895,6 +1895,7 @@ dependencies = [
  "sha2",
  "trash",
  "ureq",
+ "windows",
  "windows-sys 0.101.0",
  "winresource",
  "zip",

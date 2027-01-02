@@ -415,6 +415,315 @@
 				]
 			},
 			{
+				"id": "lyrics",
+				"name": "Lyrics",
+				"words": "songtext spotify musik text lied karaoke himmel lyrics",
+				"options": [
+					{
+						"id": "lyrics.where",
+						"name": "Place",
+						"type": "choice",
+						"choices": [
+							"Sky",
+							"In front of you",
+							"Screen"
+						],
+						"words": "ort himmel bildschirm",
+						"quick": true
+					},
+					{
+						"id": "lyrics.show",
+						"name": "Words",
+						"type": "choice",
+						"choices": [
+							"One after another",
+							"Karaoke",
+							"Only one"
+						],
+						"words": "animation wort für wort",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "lyrics.font",
+						"name": "Lyrics font",
+						"type": "choice",
+						"choices": [
+							"Minecraft",
+							"Poppins",
+							"Serif",
+							"Comic",
+							"Script"
+						],
+						"words": "schrift",
+						"value": 1,
+						"quick": true
+					},
+					{
+						"id": "lyrics.size",
+						"name": "Lyrics size",
+						"words": "größe",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%",
+						"quick": true
+					},
+					{
+						"id": "lyrics.height",
+						"name": "Lyrics height",
+						"words": "höhe",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 30,
+						"unit": "%",
+						"quick": true
+					},
+					{
+						"id": "lyrics.side",
+						"name": "Left or right",
+						"words": "position seite links rechts",
+						"min": -100,
+						"max": 100,
+						"step": 5,
+						"value": 0,
+						"unit": "%",
+						"quick": true
+					},
+					{
+						"id": "lyrics.title",
+						"name": "Show the song when it starts",
+						"words": "titel cover künstler",
+						"on": true,
+						"quick": true
+					},
+					{
+						"id": "lyrics.offset",
+						"name": "Earlier or later",
+						"words": "timing versatz verzögerung",
+						"min": -2,
+						"max": 2,
+						"step": 0.1,
+						"value": 0,
+						"unit": " s",
+						"quick": true
+					},
+					{
+						"id": "lyrics.follow",
+						"name": "Follow your view",
+						"words": "blick folgen mitbewegen",
+						"on": true
+					},
+					{
+						"id": "lyrics.move",
+						"name": "Letters come in",
+						"type": "choice",
+						"choices": [
+							"Rise",
+							"Pop",
+							"Slide",
+							"Fade",
+							"Fly in"
+						],
+						"words": "animation buchstaben",
+						"value": 0
+					},
+					{
+						"id": "lyrics.speed",
+						"name": "Animation speed",
+						"words": "tempo geschwindigkeit",
+						"min": 40,
+						"max": 250,
+						"step": 10,
+						"value": 100,
+						"unit": "%"
+					},
+					{
+						"id": "lyrics.dim",
+						"name": "Words not sung yet",
+						"words": "karaoke helligkeit noch nicht gesungen",
+						"min": 0,
+						"max": 80,
+						"step": 5,
+						"value": 35,
+						"unit": "%"
+					},
+					{
+						"id": "lyrics.last",
+						"name": "Keep the last line",
+						"words": "vorherige zeile",
+						"on": true
+					},
+					{
+						"id": "lyrics.colors",
+						"name": "Colors",
+						"type": "choice",
+						"choices": [
+							"My colors",
+							"From the cover",
+							"Rainbow"
+						],
+						"words": "farben regenbogen cover"
+					},
+					{
+						"id": "lyrics.first",
+						"name": "First color",
+						"type": "color",
+						"words": "farbe verlauf",
+						"value": 4294967295
+					},
+					{
+						"id": "lyrics.second",
+						"name": "Second color",
+						"type": "color",
+						"words": "farbe verlauf",
+						"value": 4294967295
+					},
+					{
+						"id": "lyrics.glow",
+						"name": "Lyrics glow",
+						"words": "leuchten schein",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 40,
+						"unit": "%"
+					},
+					{
+						"id": "lyrics.opacity",
+						"name": "Opacity",
+						"words": "deckkraft durchsichtig",
+						"min": 20,
+						"max": 100,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					},
+					{
+						"id": "lyrics.edge",
+						"name": "Dark edge",
+						"words": "rand umrandung schatten",
+						"on": true
+					},
+					{
+						"id": "lyrics.dark",
+						"name": "Edge color",
+						"type": "color",
+						"words": "randfarbe umrandung",
+						"value": 4278848532
+					},
+					{
+						"id": "lyrics.upper",
+						"name": "Capital letters",
+						"words": "großbuchstaben"
+					},
+					{
+						"id": "lyrics.gap",
+						"name": "Space between letters",
+						"words": "buchstabenabstand",
+						"min": -1,
+						"max": 5,
+						"step": 0.5,
+						"value": 0,
+						"unit": ""
+					},
+					{
+						"id": "lyrics.row",
+						"name": "Longest row",
+						"words": "zeilenlänge umbruch",
+						"min": 80,
+						"max": 320,
+						"step": 10,
+						"value": 160,
+						"unit": ""
+					},
+					{
+						"id": "lyrics.tilt",
+						"name": "3D tilt",
+						"words": "neigung schräg",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 30,
+						"unit": "%"
+					}
+				],
+				"styles": [
+					{
+						"name": "Clean",
+						"values": {
+							"lyrics.show": 1,
+							"lyrics.font": 1,
+							"lyrics.colors": 0,
+							"lyrics.first": 4294967295,
+							"lyrics.second": 4294967295,
+							"lyrics.glow": 40,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 30,
+							"lyrics.move": 0
+						}
+					},
+					{
+						"name": "Cover",
+						"values": {
+							"lyrics.show": 0,
+							"lyrics.font": 1,
+							"lyrics.colors": 1,
+							"lyrics.first": 4294967295,
+							"lyrics.second": 4294967295,
+							"lyrics.glow": 75,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 60,
+							"lyrics.move": 1
+						}
+					},
+					{
+						"name": "Dreamy",
+						"values": {
+							"lyrics.show": 1,
+							"lyrics.font": 2,
+							"lyrics.colors": 0,
+							"lyrics.first": 4291272959,
+							"lyrics.second": 4294941397,
+							"lyrics.glow": 90,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 45,
+							"lyrics.move": 3
+						}
+					},
+					{
+						"name": "Comic",
+						"values": {
+							"lyrics.show": 2,
+							"lyrics.font": 3,
+							"lyrics.colors": 0,
+							"lyrics.first": 4294956153,
+							"lyrics.second": 4294928956,
+							"lyrics.glow": 30,
+							"lyrics.upper": 1,
+							"lyrics.tilt": 100,
+							"lyrics.move": 1
+						}
+					},
+					{
+						"name": "Script",
+						"values": {
+							"lyrics.show": 0,
+							"lyrics.font": 4,
+							"lyrics.colors": 0,
+							"lyrics.first": 4294957472,
+							"lyrics.second": 4294938536,
+							"lyrics.glow": 60,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 45,
+							"lyrics.move": 4
+						}
+					}
+				]
+			},
+			{
 				"id": "cape",
 				"name": "Waving capes",
 				"words": "umhang cape wehen wavey wind",
