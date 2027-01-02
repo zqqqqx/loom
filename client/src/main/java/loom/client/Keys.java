@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import loom.client.items.Slots;
 import loom.client.play.Points;
 import loom.client.play.Shortcuts;
+import loom.client.pvp.Freelook;
 import net.minecraft.client.Minecraft;
 
 /** Keys and mouse buttons as one number: mouse buttons start at 1000. */
@@ -24,6 +25,7 @@ public final class Keys {
 		if (!first) return;
 		if (code == MOUSE + InputConstants.MOUSE_BUTTON_LEFT) click(0);
 		if (code == MOUSE + InputConstants.MOUSE_BUTTON_RIGHT) click(1);
+		if (Minecraft.getInstance().gui.screen() == null) Freelook.press(code);
 		if (code == (int) MENU.get()) Loom.toggleMenu();
 		else if (Minecraft.getInstance().gui.screen() == null && !Slots.press(code) && !Points.press(code)) Shortcuts.press(code);
 	}

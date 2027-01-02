@@ -297,7 +297,7 @@ impl Session {
     /// Loom's mod for a game that is about to start, and the connection to it.
     fn client(&self, id: u64, pack: &Pack) -> crate::net::Result<Option<game::Client>> {
         let Some(jar) = client::install(&pack.version)? else { return Ok(None) };
-        let (line, settings) = (Line::default(), client::file(&pack.folder));
+        let (line, settings, folder) = (Line::default(), client::file(&pack.folder), game::pack_dir(&pack.folder));
         let s = self.clone();
         let bridge = bridge::open(&line, move |said| match said {
             Said::Connected => s.send_accounts(),
@@ -311,6 +311,11 @@ impl Session {
                 });
             }
             Said::Saved => s.settings_changed(id),
+            Said::Copy(path) => {
+                if let Err(e) = copy(&path, &folder) {
+                    eprintln!("Could not copy the screenshot: {e}");
+                }
+            }
         })?;
         self.update(id, |g| {
             g.line = line;
@@ -394,9 +399,32 @@ fn cut_face(skin: &image::RgbaImage) -> Option<Face> {
     Some((0..64).map(pixel).map(|[r, g, b, _]| [r, g, b, 255]).collect())
 }
 
+/// Puts a picture of this pack into the clipboard. Other files are none of a game's business.
+fn copy(path: &std::path::Path, folder: &std::path::Path) -> Result<(), String> {
+    let text = |e: std::io::Error| e.to_string();
+    if !path.canonicalize().map_err(text)?.starts_with(folder.canonicalize().map_err(text)?) {
+        return Err("not in this pack".into());
+    }
+    let image = image::open(path).map_err(|e| e.to_string())?.into_rgba8();
+    let (width, height) = (image.width() as usize, image.height() as usize);
+    let data = arboard::ImageData { width, height, bytes: image.into_raw().into() };
+    arboard::Clipboard::new().and_then(|mut c| c.set_image(data)).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_cannot_read_other_folders_into_the_clipboard() {
+        let (pack, other) = (game::pack_dir("copy"), game::pack_dir("copy-other"));
+        std::fs::create_dir_all(&pack).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("a.png"), "x").unwrap();
+        assert!(copy(&other.join("a.png"), &pack).unwrap_err().contains("not in this pack"));
+        assert!(copy(&pack.join("../copy-other/a.png"), &pack).unwrap_err().contains("not in this pack"));
+        assert!(copy(&pack.join("missing.png"), &pack).is_err());
+    }
 
     #[test]
     fn faces_show_the_hat_where_there_is_one() {

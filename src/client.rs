@@ -15,6 +15,15 @@ const JARS: [(&str, &[u8]); 2] = [("26.3", include_bytes!(concat!(env!("OUT_DIR"
 /// The same description the mod reads, so both always know the same settings.
 static OPTIONS: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("../client/src/main/resources/options.json")).expect("checked by a test"));
 
+/// Mods that do the same as one of Loom's features. The mod reads the same list and steps back while they are there.
+static REPLACED: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("../client/src/main/resources/replaced.json")).expect("checked by a test"));
+
+/// Which of a pack's mods Loom can replace, by their place in the list.
+pub fn replaced(items: &[crate::packs::Item]) -> Vec<(usize, &'static str)> {
+    let known = |file: &str| REPLACED.as_array().into_iter().flatten().find(|r| file.to_lowercase().starts_with(r["file"].as_str().unwrap_or("?"))).and_then(|r| r["name"].as_str());
+    items.iter().enumerate().filter(|(_, i)| i.on && i.kind == crate::modrinth::Kind::Mod).filter_map(|(at, i)| Some((at, known(&i.file)?))).collect()
+}
+
 fn jar(minecraft: &str) -> Option<&'static [u8]> {
     JARS.into_iter().find(|(game, _)| minecraft == *game || minecraft.strip_prefix(game).is_some_and(|rest| rest.starts_with('.'))).map(|(_, jar)| jar).filter(|jar| !jar.is_empty())
 }
@@ -62,6 +71,8 @@ pub struct Settings {
     pub values: BTreeMap<String, f64>,
     /// Anchor x and y, then the distance from there.
     pub places: BTreeMap<String, [f32; 4]>,
+    /// What the player typed, like words to look for.
+    pub texts: BTreeMap<String, String>,
     /// What only the mod uses, kept as it is.
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
@@ -106,7 +117,19 @@ impl Settings {
             self.values.insert(f.id.into(), f64::from(u8::from(on)))
         };
     }
+    /// Switches features like the setup says. Their details, places and texts stay.
+    pub fn start_from(&mut self, setup: &[&str]) {
+        for m in modules() {
+            self.switch(&m.feature, true);
+            for f in &m.features {
+                self.switch(f, f.usual || setup.contains(&f.id));
+            }
+        }
+    }
 }
+
+/// Places to start from. Each says what is on besides the standard.
+pub const SETUPS: [(&str, &[&str]); 3] = [("Clean", &[]), ("PvP", &["keys", "totems", "fire", "shield"]), ("Survival", &["points", "lock"])];
 
 /// Settings of another client that fit into Loom's modules, and the name of that client.
 pub fn find(source: &Source) -> Option<(&'static str, Settings)> {
@@ -145,16 +168,58 @@ fn norisk(profile: &Value) -> Settings {
     take(&module("Zoom"), &[("isEnabled", "zoom"), ("zoomKey", "zoom.key"), ("enableScrolling", "zoom.wheel"), ("zoomInDuration", "zoom.time")]);
     take(&module("FullBright"), &[("isEnabled", "bright")]);
     take(&module("NoFog"), &[("isEnabled", "fog"), ("disableTerrainFog", "fog.land"), ("disableWaterFog", "fog.water"), ("disableLavaFog", "fog.lava"), ("disablePowderSnow", "fog.snow")]);
+    take(&module("Pack Tweaks"), &[("hidePumpkinOverlay", "fog.pumpkin")]);
+    take(&module("NameTags"), &[("f5", "tag")]);
+    take(&module("Drop Stack"), &[("isEnabled", "drop"), ("dropKey", "drop.key")]);
+    take(&module("Inventory"), &[("lockSlots", "lock"), ("lockSlotKey", "lock.key")]);
+    take(&module("Waypoints"), &[("isEnabled", "points"), ("createWaypointKey", "points.key"), ("deathpoints", "points.death")]);
+    take(&module("Shulker Preview"), &[("isEnabled", "shulker")]);
+    take(&module("Saturation"), &[("isEnabled", "food"), ("showSaturation", "food.line"), ("showHungerRestored", "food.held"), ("showTooltipInfo", "food.values")]);
+    take(&module("Auto Reconnect"), &[("isEnabled", "again")]);
+    take(&module("Screenshot"), &[("isEnabled", "shots"), ("copyToClipboard", "shots.copy")]);
+    take(&module("Scoreboard"), &[("isEnabled", "board"), ("hideScoreboard", "board.off")]);
+    take(&module("AutoText"), &[("isEnabled", "texts")]);
+    take(&module("FreeLook"), &[("isEnabled", "freelook"), ("key", "freelook.key"), ("toggleFreelook", "freelook.mode")]);
+    take(&module("Custom Crosshair"), &[("isEnabled", "crosshair"), ("outline", "crosshair.outline")]);
+    take(&module("Hitbox"), &[("isEnabled", "hitbox")]);
+    take(&module("HitColor"), &[("isEnabled", "hit")]);
+    take(&module("Reach Display"), &[("isEnabled", "reach")]);
+    take(&module("Combo Counter"), &[("isEnabled", "combo")]);
+    take(&module("Wavey Capes"), &[("isEnabled", "cape")]);
+    take(&module("Tiers"), &[("isEnabled", "tiers")]);
+    take(&module("Block Outlines"), &[("isEnabled", "outline"), ("width", "outline.width")]);
+    take(&module("Time Changer"), &[("isEnabled", "time")]);
+    let chat = module("Chat");
+    if chat.get("isEnabled").is_some_and(|v| v == true) {
+        take(&chat, &[("chatHeads", "heads"), ("chatSearch", "chatsearch")]);
+    }
     let fire = module("Low Fire");
     take(&fire, &[("isEnabled", "fire")]);
     take(&module("Keystrokes"), &[("isEnabled", "keys")]);
     take(&module("ArmorStatus"), &[("isEnabled", "armor")]);
     take(&module("Potion Status"), &[("isEnabled", "potions"), ("hideVanillaPotionStatus", "potions.vanilla")]);
+    if let Some(shown) = module("Scoreboard").get("showNumbers").and_then(Value::as_bool) {
+        s.values.insert("board.numbers".into(), f64::from(u8::from(!shown)));
+    }
+    if let Some(ticks) = module("Time Changer").get("time").and_then(Value::as_f64) {
+        s.values.insert("time.hour".into(), ((ticks / 1000.0 + 6.0) % 24.0 * 2.0).round() / 2.0);
+    }
+    if module("Shulker Preview").get("alwaysPreview").is_some_and(|v| v == false) {
+        s.values.insert("shulker.show".into(), 1.0);
+    }
+    // One key each, and only texts that work everywhere.
+    let keybinds = module("AutoText").get("keybinds").and_then(Value::as_array).cloned().unwrap_or_default();
+    for (i, k) in keybinds.iter().filter(|k| k["keys"].as_array().is_some_and(|keys| keys.len() == 1) && k["isEnabled"] != false).take(6).enumerate() {
+        if let (Some(code), Some(text)) = (key(&k["keys"][0]), k["text"].as_str()) {
+            s.values.insert(format!("texts.{}", i + 1), code);
+            s.texts.insert(format!("texts.{}", i + 1), text.into());
+        }
+    }
     // Theirs moves the flames by that many blocks, one is already out of sight.
     if let Some(h) = fire.get("lowFireHeight").and_then(Value::as_f64) {
         s.values.insert("fire.height".into(), ((1.0 + h) * 100.0).clamp(0.0, 100.0));
     }
-    for (theirs, ours) in [("Keystrokes", "keys"), ("ArmorStatus", "armor"), ("Potion Status", "potions")] {
+    for (theirs, ours) in [("Keystrokes", "keys"), ("ArmorStatus", "armor"), ("Potion Status", "potions"), ("Scoreboard", "board"), ("Reach Display", "reach"), ("Combo Counter", "combo")] {
         let m = module(theirs);
         if let Some(size) = m.get("hudScale").and_then(Value::as_f64) {
             s.values.insert(format!("{ours}.size"), (size * 100.0).clamp(50.0, 200.0));
@@ -215,7 +280,7 @@ mod tests {
     /// Every setting the import writes has to exist in the mod.
     fn known(s: &Settings) {
         let text = OPTIONS.to_string();
-        for id in s.values.keys().chain(s.places.keys()) {
+        for id in s.values.keys().chain(s.places.keys()).chain(s.texts.keys()) {
             assert!(text.contains(&format!("\"id\":\"{id}\"")), "{id}");
         }
     }
@@ -226,13 +291,31 @@ mod tests {
             { "name": "Zoom", "values": [{ "name": "isEnabled", "value": true }, { "name": "zoomKey", "value": { "code": 6, "type": "KEYBOARD" } }, { "name": "enableScrolling", "value": false }] },
             { "name": "Low Fire", "values": [{ "name": "isEnabled", "value": true }, { "name": "lowFireHeight", "value": -3.0 }] },
             { "name": "Potion Status", "values": [{ "name": "isEnabled", "value": true }, { "name": "hudScale", "value": 1.5 }, { "name": "anchorPosition", "value": { "anchor": "TOP_RIGHT", "relativX": 0.99, "relativY": 0.025 } }] },
+            { "name": "AutoText", "values": [{ "name": "isEnabled", "value": true }, { "name": "keybinds", "value": [
+                { "text": "/home", "keys": [{ "code": 10, "type": "KEYBOARD" }], "isEnabled": true }, { "text": "two keys", "keys": [{ "code": 1 }, { "code": 2 }] }] }] },
+            { "name": "Scoreboard", "values": [{ "name": "isEnabled", "value": true }, { "name": "showNumbers", "value": false }] },
+            { "name": "Shulker Preview", "values": [{ "name": "isEnabled", "value": true }, { "name": "alwaysPreview", "value": false }] },
+            { "name": "Time Changer", "values": [{ "name": "isEnabled", "value": true }, { "name": "time", "value": 20000.0 }] },
+            { "name": "Drop Stack", "values": [{ "name": "isEnabled", "value": true }, { "name": "dropKey", "value": { "code": 0, "type": "KEYBOARD" } }] },
             { "name": "Made up", "values": [{ "name": "isEnabled", "value": true }] }] });
         let s = norisk(&profile);
         known(&s);
         assert_eq!((s.values["zoom.key"], s.values["zoom.wheel"], s.values["fire.height"], s.values["potions.size"]), (6.0, 0.0, 0.0, 150.0));
+        assert_eq!((s.values["texts.1"], s.texts["texts.1"].as_str(), s.texts.len()), (10.0, "/home", 1));
+        assert_eq!((s.values["board.numbers"], s.values["shulker.show"], s.values["drop.key"], s.values["time.hour"]), (1.0, 1.0, 0.0, 2.0));
         let p = s.places["potions"];
         assert!(p[0] == 1.0 && p[1] == 0.0 && (p[2] + 19.2).abs() < 0.1 && (p[3] - 27.0).abs() < 0.1);
         assert!(!s.values.contains_key("keys"));
+    }
+
+    #[test]
+    fn replaced_mods_belong_to_a_feature() {
+        for r in REPLACED.as_array().unwrap() {
+            assert!(modules().iter().flat_map(|m| &m.features).any(|f| r["option"] == f.id), "{r}");
+        }
+        let item = |file: &str, on: bool| crate::packs::Item { kind: crate::modrinth::Kind::Mod, file: file.into(), on, ..Default::default() };
+        let pack = [item("sodium.jar", true), item("AppleSkin-fabric-3.jar", true), item("zoomify-2.jar", false)];
+        assert_eq!(replaced(&pack), [(1, "AppleSkin")]);
     }
 
     #[test]
@@ -268,6 +351,17 @@ mod tests {
         assert!(Settings::load(&own(folder)).is_err());
         set_own(folder, false).unwrap();
         assert_eq!(file(folder), shared());
+    }
+
+    #[test]
+    fn a_setup_changes_only_switches() {
+        let mut s: Settings = serde_json::from_value(json!({ "values": { "zoom": 0.0, "zoom.level": 6.0, "points": 1.0 }, "texts": { "words.list": "mace" }, "later": 1 })).unwrap();
+        s.start_from(SETUPS[1].1);
+        assert_eq!((s.values.get("zoom"), s.values["zoom.level"], s.values.get("points"), s.values["keys"]), (None, 6.0, None, 1.0));
+        assert!(s.texts["words.list"] == "mace" && serde_json::to_value(&s).unwrap()["later"] == 1);
+        for id in SETUPS.iter().flat_map(|(_, on)| *on) {
+            assert!(modules().iter().flat_map(|m| &m.features).any(|f| f.id == *id), "{id}");
+        }
     }
 
     #[test]

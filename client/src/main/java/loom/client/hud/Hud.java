@@ -5,13 +5,16 @@ import loom.client.Option;
 import loom.client.Options;
 import loom.client.play.Points;
 import loom.client.play.Shots;
+import loom.client.look.Look;
+import loom.client.pvp.Fight;
 import loom.client.ui.HudScreen;
 import loom.client.ui.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class Hud {
-	public static final List<HudPart> PARTS = List.of(new Keystrokes(), new Armor(), new Potions(), new Board());
+	public static final List<HudPart> PARTS = List.of(new Keystrokes(), new Armor(), new Potions(), new Board(), new Totems(),
+		new Value("reach", 70, "3.02 m", () -> Fight.reach() == 0 ? "" : String.format(java.util.Locale.ROOT, "%.2f m", Fight.reach())), new Value("combo", 120, "4 hits", () -> Fight.combo() < 2 ? "" : Fight.combo() + " hits"));
 	private static final Ui UI = new Ui();
 	/** What all parts together cost, in nanoseconds. Smoothed, for measuring. */
 	public static double cost;
@@ -33,6 +36,7 @@ public final class Hud {
 	public static void draw(GuiGraphicsExtractor g) {
 		var mc = Minecraft.getInstance();
 		if (mc.player == null) return;
+		Look.update();
 		Points.watch(mc.player);
 		if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;
 		long start = System.nanoTime();

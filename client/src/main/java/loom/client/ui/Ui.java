@@ -208,6 +208,10 @@ public final class Ui {
 		fill(x + 15, y + 15, 3, 3, color);
 		fill(x + 18, y + 18, 3, 3, color);
 	}
+	/** How the player's crosshair looks right now. */
+	public void crosshair(float x, float y) {
+		loom.client.pvp.Crosshair.paint(g, px(x), px(y), k, alpha);
+	}
 	public void chevron(float x, float y, boolean up, int color) {
 		for (int i = 0; i < 4; i++) {
 			float dy = (up ? 3 - i : i) * 3;

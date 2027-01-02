@@ -1,9 +1,13 @@
 package loom.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import loom.client.Keys;
 import loom.client.Zoom;
+import loom.client.pvp.Freelook;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.input.MouseButtonInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,5 +27,10 @@ abstract class MouseMixin {
 	@ModifyExpressionValue(method = "turnPlayer", at = @At(value = "INVOKE", target = "Ljava/lang/Double;doubleValue()D", ordinal = 0))
 	private double loom$turn(double sensitivity) {
 		return Zoom.sensitivity(sensitivity);
+	}
+	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
+	private void loom$freelook(LocalPlayer player, double x, double y, Operation<Void> usual) {
+		if (Freelook.active()) Freelook.turn(x, y);
+		else usual.call(player, x, y);
 	}
 }

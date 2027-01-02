@@ -28,6 +28,8 @@ public class Option {
 	public String note = "";
 	/** Off because the server does not allow it, whatever the switch says. */
 	private boolean blocked;
+	/** Another mod in this pack does the same. Loom steps back, or everything would be there twice. */
+	boolean taken;
 	/** On, and so is everything above it. A plain field because features ask every frame. */
 	private boolean active;
 
@@ -85,7 +87,7 @@ public class Option {
 		refresh();
 	}
 	void refresh() {
-		active = !blocked && (type != Type.TOGGLE || value != 0) && (parent == null || parent.active);
+		active = !blocked && !taken && (type != Type.TOGGLE || value != 0) && (parent == null || parent.active);
 		options.forEach(Option::refresh);
 	}
 

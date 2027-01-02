@@ -35,7 +35,7 @@ impl App {
         {
             self.inside.message = e;
         }
-        d.line(x, 452.0, w);
+        d.line(x, 442.0, w);
 
         let file = client::file(&folder);
         let mut settings = match self.inside.client(&file) {
@@ -50,10 +50,26 @@ impl App {
             }
         };
         let before = settings.clone();
-        let area = d.rect(x - 16.0, 462.0, w + 32.0, 474.0);
+        d.text(x, 478.0, Align2::LEFT_CENTER, 20.0, "Start from", 0.66);
+        let mut right = x + w;
+        for (name, on) in client::SETUPS.iter().rev() {
+            let (clicked, left) = d.chip(name, right, 458.0);
+            if clicked {
+                settings.start_from(on);
+                self.inside.before = Some(before.clone());
+            }
+            right = left - 10.0;
+        }
+        if let Some(old) = &self.inside.before
+            && d.chip("Undo", right, 458.0).0
+        {
+            settings = old.clone();
+            self.inside.before = None;
+        }
+        let area = d.rect(x - 16.0, 512.0, w + 32.0, 424.0);
         let l = d.clipped(area);
         let half = (w - 48.0) / 2.0;
-        let mut y = 470.0 - self.inside.scroll;
+        let mut y = 520.0 - self.inside.scroll;
         for m in client::modules() {
             let on = settings.on(&m.feature);
             l.strong(x, y + 24.0, m.feature.name);
@@ -69,10 +85,10 @@ impl App {
             }
             y += 52.0 * m.features.len().div_ceil(2) as f32 + 24.0;
         }
-        let height = y + self.inside.scroll - 470.0;
+        let height = y + self.inside.scroll - 520.0;
         if d.ui.rect_contains_pointer(area) {
             let wheel = ctx.input(|i| i.smooth_scroll_delta().y) / d.s;
-            self.inside.scroll = (self.inside.scroll - wheel).clamp(0.0, (height - 460.0).max(0.0));
+            self.inside.scroll = (self.inside.scroll - wheel).clamp(0.0, (height - 410.0).max(0.0));
         }
         if settings != before {
             match settings.save(&file) {
@@ -80,8 +96,26 @@ impl App {
                 Err(e) => self.inside.message = e,
             }
         }
-        let message = if self.inside.message.is_empty() { "Every detail is in the game: open the menu and type" } else { &self.inside.message };
-        d.short_text(x, 980.0, 20.0, message, w - 220.0, 0.66);
+        let same = if running || self.inside.working.is_some() { Vec::new() } else { client::replaced(&pack.items) };
+        if !self.inside.message.is_empty() {
+            d.short_text(x, 980.0, 20.0, &self.inside.message, w - 220.0, 0.66);
+        } else if same.is_empty() {
+            d.short_text(x, 980.0, 20.0, "Every detail is in the game: open the menu and type", w - 220.0, 0.66);
+        } else {
+            let names = same.iter().map(|(_, name)| *name).collect::<Vec<_>>().join(", ");
+            let (clicked, left) = d.chip("Turn off", x + w - 230.0, 960.0);
+            d.short_text(x, 980.0, 20.0, &format!("Loom replaces {names}"), left - x - 20.0, 0.66);
+            if clicked {
+                let list: Vec<usize> = same.iter().map(|(at, _)| *at).collect();
+                self.work("switched off", ctx, move |f, p, _| {
+                    let mut all = crate::packs::Change::default();
+                    for at in list {
+                        all.done.extend(crate::packs::switch(f, p, at, false)?.done);
+                    }
+                    Ok(all)
+                });
+            }
+        }
         if d.primary("Play", d.rect(x + w - 200.0, 952.0, 200.0, 56.0), self.inside.working.is_none()) {
             self.show_page(crate::app::Page::Home);
             self.play();

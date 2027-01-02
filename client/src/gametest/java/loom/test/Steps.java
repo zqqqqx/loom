@@ -19,6 +19,11 @@ final class Steps {
 	void shot(String name) {
 		System.out.println("LOOM shot " + test.takeScreenshot("loom-" + name));
 	}
+	/** The picture as it was on the screen. The other way leaves out shapes like hitboxes, also Minecraft's own. */
+	void real(String name) {
+		run(mc -> net.minecraft.client.Screenshot.grab(mc.gameDirectory, "loom-" + name + ".png", mc.gameRenderer.mainRenderTarget(), 1, m -> { }));
+		test.waitTicks(15);
+	}
 	/** In pixels of a 1920x1080 window. */
 	void click(double x, double y, int button) {
 		in.setCursorPos(x, y);

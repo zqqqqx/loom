@@ -1,0 +1,76 @@
+package loom.client.pvp;
+
+import java.util.HashMap;
+import java.util.Map;
+import loom.client.Option;
+import loom.client.Options;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+
+/** Counts what happens in a fight: hits, their distance and used totems. Only what the game tells anyway. */
+public final class Fight {
+	private static final Option OTHERS = Options.get("totems.others"), RESET = Options.get("combo.reset"), HIDE = Options.get("reach.hide");
+	private static final Map<Integer, Integer> POPS = new HashMap<>();
+	private static Object player;
+	private static int pops, combo;
+	private static long hitAt, reachAt;
+	private static double reach;
+
+	private Fight() { }
+
+	/** A new life starts counting again. */
+	private static void check() {
+		var now = Minecraft.getInstance().player;
+		if (now == player) return;
+		player = now;
+		POPS.clear();
+		pops = combo = 0;
+		reachAt = 0;
+	}
+	public static void popped(Entity who) {
+		check();
+		var mc = Minecraft.getInstance();
+		if (who == mc.player) pops++;
+		else if (who instanceof Player p) {
+			int n = POPS.merge(p.getId(), 1, Integer::sum);
+			if (OTHERS.active()) mc.gui.hud.setOverlayMessage(Component.literal(p.getGameProfile().name() + " used " + n + (n == 1 ? " totem" : " totems")), false);
+		}
+	}
+	public static int pops() {
+		check();
+		return pops;
+	}
+
+	/** The player hit something. */
+	public static void attack(Player me, Entity target) {
+		if (!(target instanceof LivingEntity)) return;
+		// Where the crosshair was, or the nearest point of the body if something else caused the hit.
+		var at = Minecraft.getInstance().hitResult instanceof EntityHitResult hit && hit.getEntity() == target ? hit.getLocation() : target.getBoundingBox().getCenter();
+		reach = me.getEyePosition().distanceTo(at);
+		reachAt = System.nanoTime();
+	}
+	/** Somebody was hurt, by whom the game says. */
+	public static void hurt(int who, int by) {
+		check();
+		var me = Minecraft.getInstance().player;
+		if (me == null) return;
+		if (who == me.getId()) combo = 0;
+		else if (by == me.getId()) {
+			combo = combo() + 1;
+			hitAt = System.nanoTime();
+		}
+	}
+	public static int combo() {
+		check();
+		return System.nanoTime() - hitAt > RESET.get() * 1e9 ? 0 : combo;
+	}
+	/** Distance of the last hit, or 0 if that was a while ago. */
+	public static double reach() {
+		check();
+		return reachAt == 0 || System.nanoTime() - reachAt > HIDE.get() * 1e9 ? 0 : reach;
+	}
+}

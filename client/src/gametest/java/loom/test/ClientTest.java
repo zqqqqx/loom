@@ -30,6 +30,7 @@ public final class ClientTest implements FabricClientGameTest {
 			return;
 		}
 		try (var world = context.worldBuilder().create()) {
+			test.runOnClient(mc -> Options.get("keys").set(1));
 			world.getServer().runCommand("item replace entity @a armor.head with netherite_helmet[damage=30]");
 			world.getServer().runCommand("item replace entity @a armor.chest with netherite_chestplate[damage=170]");
 			world.getServer().runCommand("item replace entity @a armor.feet with netherite_boots[damage=450]");
@@ -142,13 +143,12 @@ public final class ClientTest implements FabricClientGameTest {
 				test.runOnClient(mc -> {
 					for (String id : new String[] { "keys", "armor", "potions" }) Options.get(id).set(only.isEmpty() || only.equals(id) ? 1 : 0);
 				});
-				test.waitTicks(80);
+				test.waitTicks(40);
 				System.out.printf("LOOM cost of %s: %.1f microseconds, %d fps%n", only.isEmpty() ? "everything" : only, test.computeOnClient(mc -> Hud.cost) / 1000, test.computeOnClient(mc -> mc.getFps()));
 			}
 		}
 		try (var world = context.worldBuilder().create()) {
 			test.waitTicks(40);
-			more("life", world);
 		}
 		accounts();
 	}
@@ -159,6 +159,10 @@ public final class ClientTest implements FabricClientGameTest {
 		if (which.equals("life") || which.equals("chat")) life.chat();
 		if (which.equals("life") || which.equals("items")) life.items();
 		if (which.equals("life") || which.equals("play")) life.play();
+		var fight = new FightTest(steps, world);
+		if (which.equals("fight")) fight.fight();
+		if (which.equals("fight") || which.equals("cape")) fight.cape();
+		if (which.equals("fight") || which.equals("look")) fight.look();
 	}
 
 	private static java.nio.file.Path config() {

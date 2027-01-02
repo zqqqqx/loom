@@ -610,7 +610,7 @@
 	{
 		"id": "pvp",
 		"name": "PvP",
-		"text": "Keys and status on the screen",
+		"text": "Keys, status and hits",
 		"groups": [
 			{
 				"name": "Keys",
@@ -619,7 +619,6 @@
 						"id": "keys",
 						"name": "Keystrokes",
 						"words": "tasten wasd anzeige hud eingaben",
-						"on": true,
 						"options": [
 							{
 								"id": "keys.cps",
@@ -724,6 +723,409 @@
 								"unit": "%"
 							}
 						]
+					},
+					{
+						"id": "totems",
+						"name": "Totems",
+						"words": "totem unsterblichkeit pop anzahl",
+						"options": [
+							{
+								"id": "totems.used",
+								"name": "Count the used ones",
+								"words": "verbraucht pops",
+								"on": true
+							},
+							{
+								"id": "totems.others",
+								"name": "Say when others use one",
+								"words": "andere spieler gegner"
+							},
+							{
+								"id": "totems.size",
+								"name": "Totems size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Hits",
+				"options": [
+					{
+						"id": "crosshair",
+						"name": "Crosshair",
+						"words": "fadenkreuz zielkreuz visier",
+						"options": [
+							{
+								"id": "crosshair.shape",
+								"name": "Shape",
+								"type": "choice",
+								"choices": [
+									"Cross",
+									"T",
+									"Dot",
+									"Circle",
+									"Square"
+								],
+								"words": "form",
+								"value": 0
+							},
+							{
+								"id": "crosshair.size",
+								"name": "Crosshair size",
+								"words": "größe länge",
+								"min": 1,
+								"max": 30,
+								"step": 1,
+								"value": 8,
+								"unit": ""
+							},
+							{
+								"id": "crosshair.gap",
+								"name": "Crosshair gap",
+								"words": "abstand lücke",
+								"min": 0,
+								"max": 20,
+								"step": 1,
+								"value": 4,
+								"unit": ""
+							},
+							{
+								"id": "crosshair.width",
+								"name": "Crosshair width",
+								"words": "dicke breite",
+								"min": 1,
+								"max": 8,
+								"step": 1,
+								"value": 2,
+								"unit": ""
+							},
+							{
+								"id": "crosshair.color",
+								"name": "Crosshair color",
+								"type": "color",
+								"words": "farbe",
+								"value": 4294967295
+							},
+							{
+								"id": "crosshair.outline",
+								"name": "Dark edge",
+								"words": "umriss rand",
+								"on": true
+							}
+						]
+					},
+					{
+						"id": "hit",
+						"name": "Hit color",
+						"words": "treffer farbe rot schaden",
+						"options": [
+							{
+								"id": "hit.color",
+								"name": "Color",
+								"type": "color",
+								"words": "farbe",
+								"value": 4294933114
+							},
+							{
+								"id": "hit.strength",
+								"name": "Strength",
+								"words": "stärke",
+								"min": 5,
+								"max": 100,
+								"step": 5,
+								"value": 50,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "hitbox",
+						"name": "Hitboxes",
+						"words": "trefferbox kollision f3 b",
+						"options": [
+							{
+								"id": "hitbox.players",
+								"name": "Only players",
+								"words": "nur spieler",
+								"on": true
+							},
+							{
+								"id": "hitbox.color",
+								"name": "Hitbox color",
+								"type": "color",
+								"words": "farbe",
+								"value": 4294967295
+							},
+							{
+								"id": "hitbox.width",
+								"name": "Line width",
+								"words": "linie dicke",
+								"min": 1,
+								"max": 8,
+								"step": 0.5,
+								"value": 2,
+								"unit": ""
+							}
+						]
+					},
+					{
+						"id": "reach",
+						"name": "Reach",
+						"words": "reichweite abstand treffer entfernung",
+						"options": [
+							{
+								"id": "reach.hide",
+								"name": "Hide after",
+								"words": "ausblenden",
+								"min": 1,
+								"max": 15,
+								"step": 1,
+								"value": 3,
+								"unit": " s"
+							},
+							{
+								"id": "reach.size",
+								"name": "Reach size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "combo",
+						"name": "Combo",
+						"words": "treffer in folge serie",
+						"options": [
+							{
+								"id": "combo.reset",
+								"name": "Ends after",
+								"words": "zurücksetzen",
+								"min": 1,
+								"max": 10,
+								"step": 1,
+								"value": 3,
+								"unit": " s"
+							},
+							{
+								"id": "combo.size",
+								"name": "Combo size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Other",
+				"options": [
+					{
+						"id": "freelook",
+						"name": "Freelook",
+						"words": "umsehen kamera perspektive 360",
+						"options": [
+							{
+								"id": "freelook.key",
+								"name": "Key for freelook",
+								"type": "key",
+								"words": "taste",
+								"value": 226
+							},
+							{
+								"id": "freelook.mode",
+								"name": "Key works by",
+								"type": "choice",
+								"choices": [
+									"Holding",
+									"Switching"
+								],
+								"words": "halten umschalten",
+								"value": 0
+							}
+						]
+					},
+					{
+						"id": "tiers",
+						"name": "PvP tiers",
+						"words": "rang mctiers stufe rangliste ht lt",
+						"note": "Asks mctiers.net about the players near you",
+						"options": [
+							{
+								"id": "tiers.mode",
+								"name": "Mode",
+								"type": "choice",
+								"choices": [
+									"Best",
+									"Vanilla",
+									"Sword",
+									"Axe",
+									"Mace",
+									"Pot",
+									"NethPot",
+									"UHC",
+									"SMP",
+									"Spear"
+								],
+								"words": "modus kit",
+								"value": 0
+							},
+							{
+								"id": "tiers.where",
+								"name": "Show it",
+								"type": "choice",
+								"choices": [
+									"Above players",
+									"In the player list",
+									"Both"
+								],
+								"words": "anzeigen name tabliste",
+								"value": 0
+							},
+							{
+								"id": "tiers.retired",
+								"name": "Retired ranks too",
+								"words": "ehemalige"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "visuals",
+		"name": "Visuals",
+		"text": "Blocks, capes, time and weather",
+		"groups": [
+			{
+				"name": "World",
+				"options": [
+					{
+						"id": "outline",
+						"name": "Block outline",
+						"words": "block umriss auswahl rahmen",
+						"options": [
+							{
+								"id": "outline.color",
+								"name": "Outline color",
+								"type": "color",
+								"words": "farbe",
+								"value": 4294967295
+							},
+							{
+								"id": "outline.width",
+								"name": "Outline width",
+								"words": "dicke breite",
+								"min": 1,
+								"max": 10,
+								"step": 0.5,
+								"value": 3,
+								"unit": ""
+							},
+							{
+								"id": "outline.fill",
+								"name": "Fill",
+								"words": "füllung fläche",
+								"min": 0,
+								"max": 60,
+								"step": 5,
+								"value": 0,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "loot",
+						"name": "Loot beams",
+						"words": "beute strahl licht seltene gegenstände items boden",
+						"options": [
+							{
+								"id": "loot.from",
+								"name": "Starting with",
+								"type": "choice",
+								"choices": [
+									"Uncommon",
+									"Rare",
+									"Epic"
+								],
+								"words": "ab seltenheit",
+								"value": 1
+							},
+							{
+								"id": "loot.height",
+								"name": "Beam height",
+								"words": "höhe",
+								"min": 1,
+								"max": 8,
+								"step": 1,
+								"value": 2,
+								"unit": ""
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Players",
+				"options": [
+					{
+						"id": "cape",
+						"name": "Waving capes",
+						"words": "umhang cape wehen wavey wind",
+						"options": [
+							{
+								"id": "cape.strength",
+								"name": "Strength",
+								"words": "stärke",
+								"min": 25,
+								"max": 200,
+								"step": 25,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Sky",
+				"options": [
+					{
+						"id": "time",
+						"name": "Time of day",
+						"words": "uhrzeit tageszeit nacht tag himmel",
+						"options": [
+							{
+								"id": "time.hour",
+								"name": "Hour",
+								"words": "stunde uhr",
+								"min": 0,
+								"max": 23.5,
+								"step": 0.5,
+								"value": 18,
+								"unit": " h"
+							}
+						]
+					},
+					{
+						"id": "clear",
+						"name": "Always clear weather",
+						"words": "wetter regen gewitter schnee aus"
 					}
 				]
 			}

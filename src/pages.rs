@@ -94,6 +94,8 @@ pub struct Inside {
     ready: Vec<usize>,
     pub working: Option<Task<Done>>,
     pub message: String,
+    /// The client settings before a setup was chosen, for going back.
+    pub before: Option<crate::client::Settings>,
     fast_open: bool,
     pub scroll: f32,
     take: Option<Take>,
@@ -314,7 +316,7 @@ impl App {
         }));
     }
     /// Changes the open pack in the background. Only one change runs at a time.
-    fn work(&mut self, verb: &'static str, ctx: &egui::Context, change: impl FnOnce(&str, &mut PackFile, &str) -> Result<Change> + Send + 'static) {
+    pub fn work(&mut self, verb: &'static str, ctx: &egui::Context, change: impl FnOnce(&str, &mut PackFile, &str) -> Result<Change> + Send + 'static) {
         if self.inside.working.is_some() {
             return;
         }

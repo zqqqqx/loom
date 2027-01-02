@@ -105,7 +105,7 @@ final class LifeTest {
 		command("clear @a");
 		s.run(mc -> {
 			for (String id : List.of("shield", "lock", "drop", "tag")) Options.get(id).set(1);
-			Options.get("drop.key").set(InputConstants.KEY_H);
+			Options.get("drop.key").set(InputConstants.KEY_F9);
 			mc.player.getInventory().setSelectedSlot(0);
 		});
 		command("item replace entity @a hotbar.0 with minecraft:cooked_beef 32");
@@ -126,7 +126,7 @@ final class LifeTest {
 		s.test.waitTicks(5);
 		hover(37);
 		s.shot("shulker");
-		check(s.ask(mc -> mc.player.getInventory().getItem(1).getTooltipImage().isPresent()), "a shulker box shows what is in it");
+		check(s.ask(mc -> mc.player.getInventory().getItem(1).getTooltipImage().isPresent()) != Options.get("shulker").note.contains("does this"), "a shulker box shows what is in it");
 		hover(36);
 		s.shot("food");
 		s.in.pressKey(InputConstants.KEY_L);
@@ -137,22 +137,22 @@ final class LifeTest {
 		check(count(0) == 32, "nothing falls out of a locked slot");
 		s.shot("locked");
 		hover(38);
-		s.in.pressKey(InputConstants.KEY_H);
+		s.in.pressKey(InputConstants.KEY_F9);
 		s.test.waitTicks(3);
 		check(count(2) == 0, "the key drops the whole stack");
 		s.in.pressKey(InputConstants.KEY_ESCAPE);
 		s.test.waitTicks(3);
 		s.in.pressKey(o -> o.keyDrop);
-		s.in.pressKey(InputConstants.KEY_H);
+		s.in.pressKey(InputConstants.KEY_F9);
 		s.test.waitTicks(3);
 		check(count(0) == 32, "and not while playing either");
 		command("item replace entity @a hotbar.0 with minecraft:cooked_beef 20");
 		s.test.waitTicks(3);
 		check(count(0) == 20, "the server can still change it");
 		s.run(mc -> Options.get("lock").set(0));
-		s.in.pressKey(InputConstants.KEY_H);
+		s.in.pressKey(InputConstants.KEY_F9);
 		s.test.waitTicks(3);
-		check(count(0) == 0, "without the lock the stack goes");
+		check(count(0) == 0, "without the lock the stack goes, not " + count(0) + " " + s.ask(mc -> mc.gui.screen() + " " + Options.get("drop").active() + " " + Slots.locked(0) + " " + mc.player.getInventory().getSelectedSlot()));
 
 		s.run(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
 		s.test.waitTicks(5);
@@ -165,7 +165,7 @@ final class LifeTest {
 		s.run(mc -> {
 			Options.get("points").set(1);
 			Options.get("texts").set(1);
-			Options.get("texts.1").set(InputConstants.KEY_J);
+			Options.get("texts.1").set(InputConstants.KEY_F7);
 			Options.get("texts.1").text("on my way");
 			mc.gui.hud.getChat().clearMessages(true);
 		});
@@ -194,7 +194,7 @@ final class LifeTest {
 		s.in.pressKey(InputConstants.KEY_ESCAPE);
 		s.test.waitTicks(3);
 
-		s.in.pressKey(InputConstants.KEY_J);
+		s.in.pressKey(InputConstants.KEY_F7);
 		s.test.waitTicks(5);
 		check(lines().getFirst().endsWith("on my way"), "a key sends a text");
 

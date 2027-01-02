@@ -41,6 +41,18 @@ public final class Options {
 			throw new IllegalStateException(e);
 		}
 		load();
+		try (var in = new InputStreamReader(Options.class.getResourceAsStream("/replaced.json"), StandardCharsets.UTF_8)) {
+			for (JsonElement e : JsonParser.parseReader(in).getAsJsonArray()) {
+				var o = e.getAsJsonObject();
+				if (!FabricLoader.getInstance().isModLoaded(o.get("mod").getAsString())) continue;
+				Option same = get(o.get("option").getAsString());
+				same.taken = true;
+				same.note = o.get("name").getAsString() + " does this in this pack";
+				same.refresh();
+			}
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private Options() { }

@@ -140,11 +140,17 @@ public final class MenuScreen extends Game.LoomScreen {
 	}
 	/** The settings of one feature, unfolding. Returns their height. */
 	private float inner(Option o, float x, float y, float w, float part) {
-		float full = 8;
+		// Changes to the crosshair are seen right here.
+		float preview = o.id.equals("crosshair") ? 132 : 0, full = 8 + preview;
 		for (Option c : o.options) full += 64 + Rows.below(c);
 		float alpha = ui.alpha;
 		ui.alpha *= part * (o.type != Option.Type.TOGGLE || o.get() != 0 ? 1 : 0.5f);
 		float line = y - 12 * (1 - part);
+		if (preview > 0) {
+			ui.box(x, line, w, 116, Ui.alpha(0xFF6F8F5A, 0.5f));
+			ui.crosshair(x + w / 2, line + 58);
+			line += preview;
+		}
 		for (Option c : o.options) {
 			if (line - y < full * part) {
 				rows.row(c, x, line, w, 64, null, false, false, false);

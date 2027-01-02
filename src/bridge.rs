@@ -19,6 +19,8 @@ pub enum Said {
     Playing(String),
     /// Changed the settings file.
     Saved,
+    /// Wants this picture in the clipboard.
+    Copy(std::path::PathBuf),
 }
 
 /// One game's end of the connection.
@@ -90,6 +92,8 @@ fn listen(mut reader: BufReader<TcpStream>, hear: &dyn Fn(Said)) {
             hear(Said::Switch(id));
         } else if let Some(id) = text("playing") {
             hear(Said::Playing(id));
+        } else if let Some(path) = text("copy") {
+            hear(Said::Copy(path.into()));
         } else if m["saved"] == true {
             hear(Said::Saved);
         }
