@@ -4,7 +4,7 @@
 
 A clean, minimal launcher for Minecraft: Java Edition, built for Fabric and Modrinth.
 
-> Early development. There is nothing to download yet.
+> First beta. Download `loom.exe` from the [latest release](https://github.com/zqqqqx/loom/releases/latest) and start it, there is nothing to install. Expect bugs, and please report them as an issue.
 
 ## What it does
 
@@ -60,7 +60,7 @@ Your password never reaches Loom. You enter it on Microsoft's own sign-in page. 
 - Loom is free, open source and non-commercial
 - The game starts only after a successful sign-in and ownership check
 - Game files come directly from Mojang's servers. Loom does not redistribute them
-- Status: in development, no public release yet
+- Status: first beta is public. Until this ID is approved, the beta signs in with the application ID of the official Minecraft Launcher. That will change to this ID as soon as it is approved
 
 Questions: please open an issue in this repository.
 
