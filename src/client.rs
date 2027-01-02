@@ -104,7 +104,9 @@ impl Settings {
     }
     pub fn save(&self, path: &Path) -> Result<()> {
         let part = path.with_extension("part");
-        fs::write(&part, serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?).and_then(|()| fs::rename(&part, path)).map_err(|e| format!("Could not save the settings: {e}"))
+        let text = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
+        // At the very first start Loom has no folder yet.
+        fs::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| fs::write(&part, text)).and_then(|()| fs::rename(&part, path)).map_err(|e| format!("Could not save the settings: {e}"))
     }
     pub fn on(&self, f: &Feature) -> bool {
         self.values.get(f.id).map_or(f.usual, |v| *v != 0.0)
@@ -374,6 +376,15 @@ mod tests {
         assert!(Settings::load(&own(folder)).is_err());
         set_own(folder, false).unwrap();
         assert_eq!(file(folder), shared());
+    }
+
+    #[test]
+    fn the_first_settings_make_their_folder() {
+        let root = std::env::temp_dir().join(format!("loom-first-{}", std::process::id()));
+        let path = root.join("Loom/client.json");
+        Settings::default().save(&path).unwrap();
+        assert!(path.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
