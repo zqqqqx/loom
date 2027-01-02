@@ -13,6 +13,8 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
 const MAX_PLACED: usize = 6;
 const MAX_GLOWS: usize = 12;
+/// Buffers per placed island, see `draws`.
+const PASSES: usize = 6;
 const SHADOW_SIZE: u32 = 2048;
 const BACKGROUND: wgpu::Color = wgpu::Color { r: 4.0 / 255.0, g: 5.0 / 255.0, b: 7.0 / 255.0, a: 1.0 };
 /// Animation frames (30 per second in the mockup) where a switch starts and is finished.
@@ -124,7 +126,7 @@ pub struct Scene {
     islands: Vec<Island>,
     instances: wgpu::Buffer,
     uniforms: wgpu::Buffer,
-    /// One small buffer per placed island and pass: main, depth, shadow 0..3.
+    /// One small buffer per placed island and pass: main, depth, shadow 0..3, water.
     draws: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     scene_group: wgpu::BindGroup,
     /// The depth and shadow pipelines only see the uniforms, so each has its own group.
@@ -132,6 +134,8 @@ pub struct Scene {
     shadow_group: wgpu::BindGroup,
     shadow_layers: Vec<wgpu::TextureView>,
     main: wgpu::RenderPipeline,
+    /// With its own group for the scene and the shadows.
+    water: (wgpu::RenderPipeline, wgpu::BindGroup, wgpu::BindGroup),
     prepass: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
     blit: wgpu::RenderPipeline,
@@ -150,7 +154,7 @@ impl Scene {
         let vertex = [Some(wgpu::VertexBufferLayout { array_stride: size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &attributes })];
         let pipeline = |label, vs, fs: Option<&str>, format, depth: Option<wgpu::CompareFunction>, samples, buffers: &[Option<wgpu::VertexBufferLayout<'_>>]| {
             let write_mask = if fs == Some("fs_depth") { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };
-            let targets = [Some(wgpu::ColorTargetState { format, blend: None, write_mask })];
+            let targets = [Some(wgpu::ColorTargetState { format, blend: (fs == Some("fs_water")).then_some(wgpu::BlendState::ALPHA_BLENDING), write_mask })];
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: None,
@@ -159,7 +163,7 @@ impl Scene {
                 primitive: wgpu::PrimitiveState { cull_mode: (samples > 1).then_some(wgpu::Face::Back), ..Default::default() },
                 depth_stencil: depth.map(|compare| wgpu::DepthStencilState {
                     format: DEPTH,
-                    depth_write_enabled: Some(compare == wgpu::CompareFunction::Less),
+                    depth_write_enabled: Some(compare == wgpu::CompareFunction::Less && fs != Some("fs_water")),
                     depth_compare: Some(compare),
                     stencil: Default::default(),
                     bias: Default::default(),
@@ -170,6 +174,7 @@ impl Scene {
             })
         };
         let main = pipeline("islands", "vs", Some("fs"), FORMAT, Some(wgpu::CompareFunction::Equal), SAMPLES, &vertex);
+        let water = pipeline("water", "vs", Some("fs_water"), FORMAT, Some(wgpu::CompareFunction::Less), SAMPLES, &vertex);
         let prepass = pipeline("islands depth", "vs", Some("fs_depth"), FORMAT, Some(wgpu::CompareFunction::Less), SAMPLES, &vertex);
         let shadow = pipeline("shadows", "vs_shadow", None, FORMAT, Some(wgpu::CompareFunction::Less), 1, &vertex);
         let blit = pipeline("blit", "vs_blit", Some("fs_blit"), output, None, 1, &[]);
@@ -199,7 +204,7 @@ impl Scene {
             },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&device.create_sampler(&Default::default())) },
         ];
-        let scene_group = group(&main.get_bind_group_layout(0), &scene_entries);
+        let [scene_group, water_scene] = [&main, &water].map(|p| group(&p.get_bind_group_layout(0), &scene_entries));
 
         let vertex_scene = [&prepass, &shadow].map(|p| group(&p.get_bind_group_layout(0), &scene_entries[..1]));
 
@@ -219,27 +224,45 @@ impl Scene {
             compare: Some(wgpu::CompareFunction::LessEqual),
             ..Default::default()
         });
-        let shadow_group = group(
-            &main.get_bind_group_layout(2),
-            &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&shadow_texture.create_view(&Default::default())) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&compare) },
-            ],
-        );
+        let [shadow_group, water_shadow] = [&main, &water].map(|p| {
+            group(
+                &p.get_bind_group_layout(2),
+                &[
+                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&shadow_texture.create_view(&Default::default())) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&compare) },
+                ],
+            )
+        });
         let shadow_layers = (0..3)
             .map(|i| {
                 shadow_texture.create_view(&wgpu::TextureViewDescriptor { dimension: Some(wgpu::TextureViewDimension::D2), base_array_layer: i, array_layer_count: Some(1), ..Default::default() })
             })
             .collect();
-        let draws = (0..MAX_PLACED * 5)
+        let draws = (0..MAX_PLACED * PASSES)
             .map(|i| {
                 let b = buffer("draw", bytemuck::bytes_of(&Draw::zeroed()), wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
-                let pipeline = [&main, &prepass, &shadow, &shadow, &shadow][i % 5];
+                let pipeline = [&main, &prepass, &shadow, &shadow, &shadow, &water][i % PASSES];
                 let g = group(&pipeline.get_bind_group_layout(1), &[wgpu::BindGroupEntry { binding: 0, resource: b.as_entire_binding() }]);
                 (b, g)
             })
             .collect();
-        Self { islands, instances, uniforms, draws, scene_group, vertex_scene, shadow_group, shadow_layers, main, prepass, shadow, blit, target: None, background: BACKGROUND }
+        Self {
+            islands,
+            instances,
+            uniforms,
+            draws,
+            scene_group,
+            vertex_scene,
+            shadow_group,
+            shadow_layers,
+            main,
+            water: (water, water_scene, water_shadow),
+            prepass,
+            shadow,
+            blit,
+            target: None,
+            background: BACKGROUND,
+        }
     }
 
     fn resize(&mut self, device: &wgpu::Device, size: [u32; 2]) {
@@ -288,17 +311,17 @@ impl Scene {
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&Uniforms { view_proj, light_vp, eye: eye.extend(1.0), glows, glow_colors }));
         let placed = &view.placed[..view.placed.len().min(MAX_PLACED)];
         for (i, (buffer, _)) in self.draws.iter().enumerate() {
-            let Some(p) = placed.get(i / 5) else { break };
+            let Some(p) = placed.get(i / PASSES) else { break };
             let draw = Draw {
                 frame: p.frame,
                 leaving: p.leaving as u8 as f32,
-                shadow: (i % 5).saturating_sub(2) as f32,
+                shadow: (i % PASSES).saturating_sub(2) as f32,
                 light: p.light,
-                offset: p.offset.extend(f32::from(u8::from(i / 5 == 0 || p.leaving))),
+                offset: p.offset.extend(f32::from(u8::from(i / PASSES == 0 || p.leaving))),
             };
             queue.write_buffer(buffer, 0, bytemuck::bytes_of(&draw));
         }
-        let visible: Vec<(usize, Range<u32>)> = placed.iter().enumerate().map(|(slot, p)| (slot * 5, self.islands[p.island].range.clone())).collect();
+        let visible: Vec<(usize, Range<u32>)> = placed.iter().enumerate().map(|(slot, p)| (slot * PASSES, self.islands[p.island].range.clone())).collect();
 
         for (l, layer) in self.shadow_layers.iter().enumerate() {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor { label: Some("shadow"), depth_stencil_attachment: Some(depth(layer, wgpu::StoreOp::Store)), ..Default::default() });
@@ -306,7 +329,7 @@ impl Scene {
             pass.set_bind_group(0, &self.vertex_scene[1], &[]);
             pass.set_vertex_buffer(0, self.instances.slice(..));
             // Only the island in front throws shadows, on a shelf the others stand in the dark.
-            for (slot, range) in visible.iter().filter(|(slot, _)| *slot == 0 || placed[slot / 5].leaving) {
+            for (slot, range) in visible.iter().filter(|(slot, _)| *slot == 0 || placed[slot / PASSES].leaving) {
                 pass.set_bind_group(1, &self.draws[slot + 2 + l].1, &[]);
                 pass.draw(0..36, range.clone());
             }
@@ -336,6 +359,14 @@ impl Scene {
         for (slot, range) in visible {
             pass.set_bind_group(1, &self.draws[slot].1, &[]);
             pass.draw(0..36, range);
+        }
+        let (pipeline, scene, shadows) = &self.water;
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, scene, &[]);
+        pass.set_bind_group(2, shadows, &[]);
+        for (slot, p) in placed.iter().enumerate() {
+            pass.set_bind_group(1, &self.draws[slot * PASSES + 5].1, &[]);
+            pass.draw(0..36, self.islands[p.island].water.clone());
         }
     }
 

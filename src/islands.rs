@@ -40,7 +40,10 @@ pub struct Instance {
 }
 
 pub struct Island {
+    /// Everything that hides what is behind it.
     pub range: Range<u32>,
+    /// Water, drawn last because one sees through it.
+    pub water: Range<u32>,
     /// Position and power of up to three lights, and their colours.
     pub glows: Vec<([f32; 4], [f32; 3])>,
 }
@@ -57,6 +60,11 @@ struct Look {
 }
 
 const WARM: [f32; 3] = [1.0, 0.58, 0.22];
+
+/// Water or lava, by both of its names.
+fn fluid(kind: &str) -> Option<&str> {
+    Some(kind.trim_start_matches("minecraft:")).filter(|k| matches!(*k, "water" | "lava"))
+}
 
 /// Light a block gives off: power and colour.
 fn glow(kind: &str) -> Option<(f32, [f32; 3])> {
@@ -92,8 +100,8 @@ fn look(kind: &str) -> Look {
         "snow" => tinted("snow", [0.92, 0.95, 1.0], 0.0, 1.0),
         "sand" => all("sand"),
         "obs" => tinted("obsidian", [1.3, 1.1, 1.5], 0.0, 0.5),
-        "water" => tinted("", [0.03, 0.16, 0.26], 0.03, 0.05),
-        "ice" => tinted("", [0.25, 0.5, 0.72], 0.0, 0.1),
+        "water" => tinted("water_still", [0.1, 0.5, 2.0], 0.06, 0.2),
+        "ice" => tinted("ice", [0.8, 0.9, 1.0], 0.0, 0.1),
         "lava" => tinted("lava_still", [1.0, 0.8, 0.6], 1.1, 1.0),
         "nyl" => l(["crimson_nylium", "crimson_nylium_side", "netherrack"], W, 0.0, 1.0, false),
         "nrack" => all("netherrack"),
@@ -275,10 +283,12 @@ pub fn build(own: &[String]) -> (Vec<Instance>, Vec<Island>, Textures) {
     let own = own.iter().map(|t| parse(t).pop().filter(|b| !b.is_empty()).unwrap_or_else(|| vec![(IVec3::ZERO, "stone".into())]));
     let built_in = parse(BUILT_IN);
     let count = built_in.len();
-    for (index, blocks) in built_in.into_iter().chain(own).enumerate() {
+    for (index, mut blocks) in built_in.into_iter().chain(own).enumerate() {
         let start = instances.len() as u32;
+        blocks.sort_by_key(|(_, k)| fluid(k) == Some("water"));
+        let water = start + blocks.iter().filter(|(_, k)| fluid(k) != Some("water")).count() as u32;
         let map: HashMap<IVec3, &str> = blocks.iter().map(|(p, k)| (*p, k.as_str())).collect();
-        let solid = |p: IVec3| map.get(&p).is_some_and(|k| !matches!(*k, "water" | "ice" | "lava" | "minecraft:water" | "minecraft:lava") && glow(k).is_none());
+        let solid = |p: IVec3| map.get(&p).is_some_and(|k| !(*k == "ice" || fluid(k).is_some()) && glow(k).is_none());
         let (lo, hi) = blocks.iter().fold((IVec3::MAX, IVec3::MIN), |(l, h), (p, _)| (l.min(*p), h.max(*p)));
         let size = (hi - lo + IVec3::ONE).as_vec3();
         // Own builds are centred and made to fit, the built-in ones already do.
@@ -296,6 +306,12 @@ pub fn build(own: &[String]) -> (Vec<Instance>, Vec<Island>, Textures) {
                     ao[f / 3] |= corner_light(&solid, *p, *dir, *corner) << ((f % 3 * 4 + i) * 2);
                 }
             }
+            // Fluids have no walls between each other, and end a little below the block unless more is above.
+            let mut flow = 0;
+            if let Some(own) = fluid(kind) {
+                let same = |d: IVec3| map.get(&(*p + d)).is_some_and(|k| fluid(k) == Some(own));
+                flow = FACES.iter().enumerate().filter(|(_, (d, _))| same(*d)).fold(0, |bits, (f, _)| bits | 4 << f) | if same(IVec3::Z) { 0 } else { 2 };
+            }
             if let Some((power, color)) = glow(kind) {
                 lights.push((c.extend(0.0) + glam::Vec4::new(0.0, 0.0, 1.2 * scale, power), color));
             }
@@ -305,7 +321,7 @@ pub fn build(own: &[String]) -> (Vec<Instance>, Vec<Island>, Textures) {
                 far,
                 rot: [random(-3.0, 3.0), random(-3.0, 3.0), random(-3.0, 3.0), look.emission],
                 tint: [look.tint[0], look.tint[1], look.tint[2], look.rough],
-                bits: [top | side << 8 | bottom << 16 | u32::from(look.top_only) << 24, ao[0], ao[1], scale.to_bits()],
+                bits: [top | side << 8 | bottom << 16 | (u32::from(look.top_only) | flow) << 24, ao[0], ao[1], scale.to_bits()],
             });
         }
         if map.values().any(|k| *k == "lava") {
@@ -314,7 +330,7 @@ pub fn build(own: &[String]) -> (Vec<Instance>, Vec<Island>, Textures) {
         // Three lights, spread over all there are.
         let step = lights.len().div_ceil(3).max(1);
         let glows = lights.iter().step_by(step).map(|(p, c)| ((*p).into(), *c)).collect();
-        islands.push(Island { range: start..instances.len() as u32, glows });
+        islands.push(Island { range: start..water, water: water..instances.len() as u32, glows });
     }
     (instances, islands, textures)
 }
@@ -493,7 +509,7 @@ pub fn read_schematic(path: &Path) -> Result<String> {
     let raw = sponge(root).or_else(|| litematica(root)).or_else(|| structure(root)).ok_or("Loom cannot read this kind of schematic")?;
     // Height is z here, and the game's z points the other way, so that nothing is mirrored.
     let blocks: HashMap<IVec3, String> = raw.into_iter().filter(|(_, n)| !is_small(n.trim_start_matches("minecraft:"))).map(|([x, y, z], n)| (ivec3(x, -z, y), n)).collect();
-    let covers = |p: IVec3| blocks.get(&p).is_some_and(|n| !n.contains("glass") && !n.contains("leaves") && !n.ends_with("water"));
+    let covers = |p: IVec3| blocks.get(&p).is_some_and(|n| !n.contains("glass") && !n.contains("leaves") && fluid(n).is_none());
     let mut seen: Vec<(&IVec3, &String)> = blocks.iter().filter(|(p, _)| FACES.iter().any(|(d, _)| !covers(**p + *d))).collect();
     if seen.is_empty() {
         return Err("This schematic has no blocks".into());
@@ -525,12 +541,33 @@ mod tests {
     fn all_islands_have_blocks_lights_and_known_textures() {
         let (instances, islands, textures) = build(&[]);
         assert_eq!(islands.len(), NAMES.len());
-        assert_eq!(islands.last().unwrap().range.end as usize, instances.len());
+        assert_eq!(islands.last().unwrap().water.end as usize, instances.len());
         assert!(islands.iter().all(|i| !i.range.is_empty() && !i.glows.is_empty() && i.glows.len() <= 3));
         assert!(instances.iter().all(|i| (0.0..=1.0).contains(&i.home[3])));
         for t in &textures.0[1..] {
             assert!(COLORS.contains_key(t.as_str()), "{t}");
         }
+    }
+
+    /// A pond that is open at the side would hang over the edge as a blue cube.
+    #[test]
+    fn ponds_have_a_bank_all_around() {
+        for (name, blocks) in NAMES.iter().zip(parse(BUILT_IN)) {
+            let map: HashMap<IVec3, String> = blocks.into_iter().collect();
+            for (p, _) in map.iter().filter(|(_, k)| fluid(k).is_some()) {
+                assert!([IVec3::X, IVec3::NEG_X, IVec3::Y, IVec3::NEG_Y].iter().all(|d| map.contains_key(&(*p + *d))), "{name} {p}");
+            }
+        }
+    }
+
+    #[test]
+    fn water_is_drawn_last_and_has_no_walls_inside() {
+        let (instances, islands, _) = build(&["#\n0 0 0 water\n1 0 0 minecraft:water\n0 0 1 stone".into()]);
+        let own = islands.last().unwrap();
+        assert_eq!((own.range.len(), own.water.len()), (1, 2));
+        let bits = |i: u32| instances[i as usize].bits[0] >> 24;
+        // Lower than a block, and the side towards the other water is gone: +x for the first, -x for the second.
+        assert_eq!((bits(own.range.start), bits(own.water.start), bits(own.water.start + 1)), (0, 2 | 4 << 2, 2 | 4 << 3));
     }
 
     #[test]

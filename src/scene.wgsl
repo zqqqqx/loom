@@ -65,14 +65,19 @@ fn place(i: Inst, corner: vec3<f32>) -> Placed {
 
 @vertex fn vs(@builtin(vertex_index) v: u32, i: Inst) -> VsOut {
     let face = v / 6u; let c = TRI[v % 6u]; let n = face * 4u + c;
-    let p = place(i, CORNERS[n]);
+    // Bits 24 and up: tint only on top, lower like a fluid, and six faces towards more of the same fluid.
+    let flags = i.bits.x >> 24u; var corner = CORNERS[n];
+    if (flags & 2u) != 0u { corner.z *= 8. / 9.; }
+    let p = place(i, corner);
     var o: VsOut;
     o.pos = p.pos; o.clip = scene.view_proj * vec4(p.pos + draw.offset.xyz, 1.); o.normal = p.turn * NORMALS[face]; o.uv = UVS[c];
     o.layer = (i.bits.x >> select(8u, face * 16u, face < 2u)) & 255u;
     let word = select(i.bits.z, i.bits.y, face < 3u);
     o.ao = mix(1., f32((word >> ((n % 12u) * 2u)) & 3u) / 3., smoothstep(.9, 1., p.k));
-    o.tint = vec4(select(i.tint.rgb, vec3(1.), (i.bits.x >> 24u) != 0u && face != 0u), i.tint.w);
+    o.tint = vec4(select(i.tint.rgb, vec3(1.), (flags & 1u) != 0u && face != 0u), i.tint.w);
     o.emission = i.rot.w;
+    // While the blocks still fly each one is whole.
+    if p.k > .999 && ((flags >> (face + 2u)) & 1u) != 0u { o.clip = vec4(0., 0., 0., 1.); }
     return o;
 }
 @vertex fn vs_shadow(@builtin(vertex_index) v: u32, i: Inst) -> @builtin(position) vec4<f32> {
@@ -97,7 +102,7 @@ fn agx(color: vec3<f32>) -> vec3<f32> {
     let inv = mat3x3(vec3(1.196879, -.0528969, -.0529716), vec3(-.0980209, 1.151903, -.0980435), vec3(-.0990297, -.0989612, 1.151074));
     return clamp(inv * y, vec3(0.), vec3(1.));
 }
-@fragment fn fs(i: VsOut) -> @location(0) vec4<f32> {
+fn shade(i: VsOut) -> vec3<f32> {
     let t = textureSample(blocks, nearest, i.uv, i.layer);
     let albedo = t.rgb * i.tint.rgb; let n = normalize(i.normal); let here = i.pos + draw.offset.xyz; let view = normalize(scene.eye.xyz - here);
     let ao = mix(.12, 1., i.ao); let gloss = 1. - i.tint.w;
@@ -121,7 +126,13 @@ fn agx(color: vec3<f32>) -> vec3<f32> {
     if i.emission > 0. { light = min(light, vec3(1.)); } // or bright light would wash out the colour of lava
     var c = albedo * light * ao / 3.14159 + gloss * gloss * (shine * .12 + fresnel * vec3(.012, .018, .028)) + albedo * i.emission;
     c *= min(1., draw.light * 3.2); // islands in the back keep their glow, but one that fades out takes it along
-    return vec4(agx(c), 1.);
+    return agx(c);
+}
+@fragment fn fs(i: VsOut) -> @location(0) vec4<f32> { return vec4(shade(i), 1.); }
+// The ground shows through, less the flatter one looks at it.
+@fragment fn fs_water(i: VsOut) -> @location(0) vec4<f32> {
+    let view = normalize(scene.eye.xyz - i.pos - draw.offset.xyz);
+    return vec4(shade(i), mix(.72, .92, pow(1. - abs(dot(normalize(i.normal), view)), 2.)));
 }
 
 // First pass: only depth, so that every pixel is lit just once.
