@@ -39,6 +39,8 @@ impl Place {
 struct Hub {
     games: Vec<(u64, Line)>,
     running: bool,
+    /// Somebody new only knows where the song was when it began.
+    joined: bool,
     /// What a game that joins later has to know: the song, and its lyrics.
     song: Option<Value>,
     lyrics: Option<Value>,
@@ -56,6 +58,7 @@ pub fn want(id: u64, line: &Line, yes: bool) {
         line.send(message);
     }
     hub.games.push((id, line.clone()));
+    hub.joined = true;
     if !hub.running {
         hub.running = true;
         std::thread::spawn(watch);
@@ -69,14 +72,15 @@ fn watch() {
     let mut manager = None;
     let (mut before, mut place): (Option<Track>, Option<Place>) = (None, None);
     loop {
-        {
+        let joined = {
             let mut hub = HUB.lock().unwrap();
             hub.games.retain(|(_, line)| line.is_open());
             if hub.games.is_empty() {
                 *hub = Hub::default();
                 return;
             }
-        }
+            std::mem::take(&mut hub.joined)
+        };
         if manager.is_none() {
             manager = Manager::RequestAsync().and_then(|m| m.join()).ok();
         }
@@ -93,7 +97,7 @@ fn watch() {
             None => {}
             Some(((track, fresh), player)) => {
                 let changed = before.as_ref() != Some(&track);
-                let jumped = place.is_none_or(|p| p.playing != fresh.playing || (p.now() - fresh.now()).abs() > JUMP);
+                let jumped = joined || place.is_none_or(|p| p.playing != fresh.playing || (p.now() - fresh.now()).abs() > JUMP);
                 if changed {
                     // The cover arrives a little later than the name of the song.
                     std::thread::sleep(Duration::from_millis(250));
@@ -341,6 +345,53 @@ mod tests {
         let (track, place) = state(&player).expect("a song");
         println!("playing {}, place known {}, cover {:?}", place.playing, place.now() > 0, cover(&player).map(|(p, c)| (p.len(), c)));
         println!("lines {:?}", lyrics(&track).map(|l| l.len()));
+    }
+    /// The whole way from a game's wish to its lyrics, over the real connection.
+    #[test]
+    #[ignore = "needs Spotify and the internet"]
+    fn a_game_that_asks_gets_the_song() {
+        use std::io::{BufRead, BufReader, Write};
+        let line = Line::default();
+        let own = line.clone();
+        let address = crate::bridge::open(&line, move |said| {
+            println!("heard {said:?}");
+            if let crate::bridge::Said::Music(yes) = said {
+                want(1, &own, yes);
+            }
+        })
+        .unwrap();
+        let (port, key) = address.split_once(' ').unwrap();
+        let mut game = std::net::TcpStream::connect(("127.0.0.1", port.parse().unwrap())).unwrap();
+        game.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        game.write_all(format!("{{\"key\":\"{key}\"}}\n{{\"music\":true}}\n").as_bytes()).unwrap();
+        let mut reader = BufReader::new(game.try_clone().unwrap());
+        for _ in 0..3 {
+            let mut text = String::new();
+            match reader.read_line(&mut text) {
+                Ok(0) => panic!("closed"),
+                Ok(n) => {
+                    let m: Value = serde_json::from_str(&text).unwrap();
+                    println!("got {n} bytes: {:?}, lines {:?}", m.as_object().unwrap().keys().collect::<Vec<_>>(), m["lyrics"].as_array().map(Vec::len));
+                }
+                Err(e) => println!("nothing more: {e}"),
+            }
+        }
+        assert!(line.is_open());
+    }
+    /// Plays the launcher for a game in a test: writes the address into the file LOOM_LIVE and answers for two minutes.
+    #[test]
+    #[ignore = "waits for a game"]
+    fn stand_in_for_the_launcher() {
+        let line = Line::default();
+        let own = line.clone();
+        let address = crate::bridge::open(&line, move |said| {
+            if let crate::bridge::Said::Music(yes) = said {
+                want(1, &own, yes);
+            }
+        })
+        .unwrap();
+        std::fs::write(std::env::var("LOOM_LIVE").unwrap(), address).unwrap();
+        std::thread::sleep(Duration::from_secs(120));
     }
     #[test]
     #[ignore = "needs the internet"]

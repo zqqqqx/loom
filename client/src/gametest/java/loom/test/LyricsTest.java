@@ -119,6 +119,18 @@ final class LyricsTest {
 		System.out.printf("LOOM cost lyrics: %.2f ms more per picture%n", on - off);
 		check(on - off < 0.6, "lyrics are cheap");
 	}
+	/** With the real launcher code and whatever Spotify plays. Only by hand, see `stand_in_for_the_launcher`. */
+	void live() {
+		style(1, 0);
+		world.getServer().runCommand("time set 13200");
+		world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 -14");
+		for (int i = 0; i < 4; i++) {
+			s.test.waitTicks(70);
+			s.real("live-" + i);
+		}
+		check(loom.client.Bridge.open(), "the launcher is still there");
+		System.out.println("LOOM live known: " + !s.ask(mc -> Lyrics.status()).startsWith("Play a song"));
+	}
 	private double cost(String what) {
 		s.run(mc -> {
 			mc.options.enableVsync().set(false);

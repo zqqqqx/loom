@@ -9,6 +9,9 @@ use std::{
 };
 use windows_sys::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
 
+/// How long a stranger may take to say the key.
+const HELLO: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 5000 });
+
 /// What a game tells Loom.
 #[derive(Debug, PartialEq)]
 pub enum Said {
@@ -75,10 +78,11 @@ pub fn open(line: &Line, hear: impl Fn(Said) + Send + 'static) -> Result<String>
 }
 
 fn greet(stream: &TcpStream, key: &str) -> Option<BufReader<TcpStream>> {
-    stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+    stream.set_read_timeout(Some(HELLO)).ok()?;
     let mut reader = BufReader::new(stream.try_clone().ok()?);
     let hello = next(&mut reader)?;
-    stream.set_read_timeout(None).ok()?;
+    // On the reader's own handle: Windows keeps the limit for each of them, and a quiet game would be cut off.
+    reader.get_ref().set_read_timeout(None).ok()?;
     (hello["key"] == key).then_some(reader)
 }
 /// One message. A line that never ends is not read to the end.
@@ -135,7 +139,13 @@ mod tests {
         assert_eq!([heard.recv_timeout(wait).unwrap(), heard.recv_timeout(wait).unwrap(), heard.recv_timeout(wait).unwrap()], [Said::Connected, Said::Switch("abc".into()), Said::Saved]);
         assert!(line.send(&json!({ "settings": true })));
         let mut answer = String::new();
+        let mut later = game.try_clone().unwrap();
         BufReader::new(game).read_line(&mut answer).unwrap();
         assert_eq!(answer, "{\"settings\":true}\n");
+        // A game that has nothing to say for a while is still there.
+        std::thread::sleep(HELLO * 3);
+        later.write_all(b"{\"music\":true}\n").unwrap();
+        assert_eq!(heard.recv_timeout(wait).expect("still connected"), Said::Music(true));
+        assert!(line.is_open());
     }
 }

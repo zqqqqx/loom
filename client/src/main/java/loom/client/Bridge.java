@@ -33,6 +33,7 @@ public final class Bridge {
 			Loom.LOG.info("Connected to the launcher");
 			var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
 			for (String line; (line = in.readLine()) != null; ) take(JsonParser.parseString(line).getAsJsonObject());
+			Loom.LOG.info("The launcher closed the connection");
 		} catch (IOException | RuntimeException e) {
 			// The reason only, a message can contain a session.
 			Loom.LOG.info("The launcher is gone ({})", e.getClass().getSimpleName());
