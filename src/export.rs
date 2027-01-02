@@ -190,7 +190,7 @@ mod tests {
         let own = Item { file: "own.jar".into(), sha1: sha1("b"), ..Item::default() };
         let pack = PackFile { title: "Mine".into(), version: "26.4.1".into(), items: vec![online, own], ..PackFile::default() };
         let to = std::env::temp_dir().join(format!("loom-{}-share.mrpack", std::process::id()));
-        let take = Take { settings: true, mod_settings: true, packs: true, servers: false, worlds: false };
+        let take = Take { settings: true, mod_settings: true, packs: true, servers: false, worlds: false, client: false };
         let shared = mrpack(folder, &pack, take, "0.20.1", &to).unwrap();
         assert_eq!((shared.linked, shared.packed, shared.private), (1, 1, vec!["music.json".to_owned()]));
 

@@ -1,7 +1,7 @@
 //! The window: start view, accounts, running games and logs.
 use crate::{
     account::Account,
-    draw::{Draw, ERROR, WARNING, black, bold, white},
+    draw::{Draw, ERROR, WARNING, black, bold},
     game,
     games::{Game, Pack, Step},
     islands,
@@ -29,6 +29,8 @@ use std::{
 const SWITCH_TIME: f32 = 1.1;
 const DIVE_TIME: f32 = 1.7;
 const RETURN_TIME: f32 = 0.5;
+/// Seconds of a switch in which only the old island is to be seen.
+const NOTHING_BUILT: f32 = (scene::BUILD.start - SWITCH.start) / (SWITCH.end - SWITCH.start) * SWITCH_TIME;
 
 enum Motion {
     Still,
@@ -47,12 +49,17 @@ pub enum Page {
     Islands,
     Share,
     Modpacks,
+    /// All packs in a list, to manage them.
+    Library,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub enum Popup {
     None,
+    Packs,
     Games,
     PackAccount,
+    /// Another account for this running game.
+    Switch(u64),
     /// Lists of the fields on the pages.
     From,
     Version,
@@ -82,10 +89,12 @@ struct Config {
     shelf: bool,
     /// Folder of the pack that was open last.
     last: String,
+    /// Accounts can be switched from inside a game.
+    switch_in_game: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { shelf: true, last: String::new() }
+        Self { shelf: true, last: String::new(), switch_in_game: true }
     }
 }
 impl Config {
@@ -108,6 +117,8 @@ pub struct App {
     pub current: usize,
     motion: Motion,
     pub page: Page,
+    /// The pages that lead here, for going back.
+    trail: Vec<Page>,
     pub popup: Popup,
     shown: Option<Shown>,
     /// The open earlier log, read once.
@@ -116,6 +127,7 @@ pub struct App {
     search: String,
     /// Games that already had their dive.
     dived: HashSet<u64>,
+    pub library: crate::library::Library,
     pub share: crate::sharing::Share,
     pub finder: crate::sharing::Finder,
     /// Input that a test plays back, one entry per frame.
@@ -164,6 +176,14 @@ impl egui_wgpu::CallbackTrait for Islands {
     }
 }
 
+/// Keeps the way back when `page` opens. A page that was already on the way is where the way ends.
+fn walk(trail: &mut Vec<Page>, from: Page, page: Page) {
+    match trail.iter().position(|p| *p == page) {
+        Some(i) => trail.truncate(i),
+        None if from != page => trail.push(from),
+        None => {}
+    }
+}
 fn ramp(t: f32, from: f32, to: f32) -> f32 {
     ((t - from) / (to - from)).clamp(0.0, 1.0)
 }
@@ -224,12 +244,14 @@ impl App {
             new_scene: false,
             motion: Motion::Still,
             page: Page::Home,
+            trail: Vec::new(),
             popup: Popup::None,
             shown: None,
             past: None,
             level: Level::Info,
             search: String::new(),
             dived: HashSet::new(),
+            library: Default::default(),
             share: Default::default(),
             finder: Default::default(),
             events: Default::default(),
@@ -247,6 +269,7 @@ impl App {
         if app.packs.is_empty() {
             app.start_draft(&cc.egui_ctx, None);
         }
+        app.session.let_games_ask(app.config.switch_in_game);
         app
     }
 
@@ -271,7 +294,7 @@ impl App {
         self.own_builds().iter().position(|p| *p == file).map(|i| islands::NAMES.len() + i)
     }
     /// Which island a pack shows.
-    fn island(&self, pack: usize) -> usize {
+    pub fn island(&self, pack: usize) -> usize {
         let Some((_, p)) = self.packs.get(pack) else { return 0 };
         let own = if p.island == "own" { self.own_index(pack) } else { None };
         own.filter(|i| *i < self.thumbs.len().max(islands::NAMES.len())).or_else(|| islands::NAMES.iter().position(|n| *n == p.island)).unwrap_or(0)
@@ -286,7 +309,7 @@ impl App {
     pub fn folder(&self) -> &str {
         self.packs.get(self.current).map_or("", |(f, _)| f)
     }
-    fn title(&self, pack: usize) -> String {
+    pub fn title(&self, pack: usize) -> String {
         self.packs.get(pack).map(|(_, p)| p.title.clone()).unwrap_or_default()
     }
 
@@ -296,24 +319,50 @@ impl App {
         self.session.accounts().pick(wanted).cloned()
     }
     /// The game of the current pack that is still getting ready.
-    fn starting<'a>(&self, games: &'a [Game]) -> Option<&'a Game> {
+    pub fn starting<'a>(&self, games: &'a [Game]) -> Option<&'a Game> {
         games.iter().rev().find(|g| g.pack.folder == self.folder() && g.pid.is_none())
     }
 
     fn go_to(&mut self, pack: usize) {
-        if self.page == Page::Home && matches!(self.motion, Motion::Still) && pack < self.packs.len() && pack != self.current {
-            // On the shelf the islands glide, alone one falls apart and the next is built.
-            if !self.config.shelf {
-                self.motion = Motion::Switch { from: self.current, since: Instant::now() };
-            }
-            self.current = pack;
-            self.config.last = self.folder().to_owned();
-            self.config.save();
-            self.popup = Popup::None;
-            self.session.clear_notice();
+        if self.page == Page::Home && matches!(self.motion, Motion::Still) {
+            self.switch_to(pack);
         }
     }
+    /// Puts another pack in front, also while the last change still runs.
+    pub fn switch_to(&mut self, pack: usize) {
+        if pack >= self.packs.len() || pack == self.current {
+            return;
+        }
+        self.finish_rename();
+        // On the shelf the islands glide, alone one falls apart and the next is built.
+        if !self.config.shelf || self.page == Page::Library {
+            self.motion = match self.motion {
+                // Nothing of the next island is there yet, so it can still become another one.
+                Motion::Switch { from, since } if since.elapsed().as_secs_f32() < NOTHING_BUILT => Motion::Switch { from, since },
+                _ => Motion::Switch { from: self.current, since: Instant::now() },
+            };
+        }
+        self.current = pack;
+        self.config.last = self.folder().to_owned();
+        self.config.save();
+        self.popup = Popup::None;
+        self.inside.message.clear();
+        self.inside.sure = false;
+        self.session.clear_notice();
+    }
+    pub fn back(&mut self) {
+        self.show_page(self.trail.last().copied().unwrap_or(Page::Home));
+    }
     pub fn show_page(&mut self, page: Page) {
+        self.finish_rename();
+        walk(&mut self.trail, self.page, page);
+        if page == Page::Library {
+            self.library.open();
+            self.inside.message.clear();
+            self.inside.sure = false;
+        } else if page == Page::Home && self.config.shelf && matches!(self.motion, Motion::Switch { .. }) {
+            self.motion = Motion::Still;
+        }
         self.page = page;
         self.popup = Popup::None;
         self.past = None;
@@ -327,7 +376,7 @@ impl App {
         match self.account() {
             Some(a) if !a.expired() => {
                 let Some((folder, p)) = self.packs.get(self.current) else { return };
-                let pack = Pack { title: p.title.clone(), folder: folder.clone(), version: p.version.clone(), island: self.island(self.current), memory: p.memory };
+                let pack = Pack { title: p.title.clone(), folder: folder.clone(), version: p.version.clone(), island: self.island(self.current), memory: p.memory, plain: p.plain };
                 self.session.play(&pack, &a);
             }
             _ => self.session.sign_in(),
@@ -350,6 +399,7 @@ impl App {
 
     fn input(&mut self, ctx: &egui::Context) {
         let typing = ctx.memory(|m| m.focused().is_some());
+        let (keys, enter) = ctx.input(|i| (i.key_pressed(Key::ArrowDown) as isize - i.key_pressed(Key::ArrowUp) as isize, i.key_pressed(Key::Enter)));
         let (step, speed, back) = ctx.input(|i| {
             let wheel: f32 = i.events.iter().filter_map(|e| if let egui::Event::MouseWheel { delta, .. } = e { Some(delta.y + delta.x) } else { None }).sum();
             let next = i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::ArrowDown) || wheel < 0.0;
@@ -359,9 +409,10 @@ impl App {
         self.show_speed ^= speed && !typing;
         if back && self.popup != Popup::None {
             self.popup = Popup::None;
-        } else if back && !self.packs.is_empty() {
-            self.show_page(Page::Home);
+        } else if back && self.library.rename.take().is_none() && !self.packs.is_empty() {
+            self.back();
         }
+        self.library_keys(keys, enter);
         if step != 0 && self.popup == Popup::None {
             self.go_to(self.current.wrapping_add_signed(step as isize));
         }
@@ -422,9 +473,10 @@ impl eframe::App for App {
         let island = self.island(self.current);
         let (mut title, mut shown, mut interface, mut dark) = (1.0, self.current, 1.0, 0.0);
         let id = ui.scope_id();
+        let front = ctx.animate_value_with_time(id.with("shelf"), self.current as f32, 0.3);
         let mut view = if self.config.shelf && !matches!(self.page, Page::New | Page::Modpacks) {
             let all: Vec<usize> = (0..self.packs.len()).map(|i| self.island(i)).collect();
-            View::shelf(&all, ctx.animate_value_with_time(id.with("shelf"), self.current as f32, 0.3))
+            View::shelf(&all, front)
         } else {
             View::still(island)
         };
@@ -473,7 +525,9 @@ impl eframe::App for App {
         let ease = |t: f32| t * t * (3.0 - 2.0 * t);
         let aside = ease(ctx.animate_bool_with_time(id.with("aside"), self.page != Page::Home, 0.35));
         let covered = ease(ctx.animate_bool_with_time(id.with("covered"), matches!(self.page, Page::Logs | Page::Islands), 0.25));
-        view.shift = glam::vec2(-0.52, -0.16) * aside;
+        let left = ease(ctx.animate_bool_with_time(id.with("left"), !matches!(self.page, Page::Home | Page::Library), 0.35));
+        let right = ease(ctx.animate_bool_with_time(id.with("right"), self.page == Page::Library, 0.35));
+        view.shift = glam::vec2(-0.52, -0.16) * left + glam::vec2(crate::library::middle(screen.width() / s) * 2.0 * s / screen.width() - 1.0, 0.09) * right;
         view.placed.iter_mut().skip(1).filter(|p| !p.leaving).for_each(|p| p.light *= 1.0 - aside);
         view.placed.retain(|p| p.light > 0.01);
 
@@ -522,6 +576,7 @@ impl eframe::App for App {
             Page::Islands => self.islands_page(&d),
             Page::Share => self.share_page(&d),
             Page::Modpacks => self.modpacks_page(&d),
+            Page::Library => self.library_page(&d, &games),
         }
         d.alpha = interface;
         self.popups(&d, &games);
@@ -542,11 +597,7 @@ impl App {
         if !home {
             d.strokes(&[(60.0, 47.0), (52.0, 56.0), (60.0, 65.0)], 1.0);
             if d.button("back", "Back", d.rect(36.0, 28.0, 156.0, 56.0), !self.packs.is_empty() || self.page == Page::Modpacks).clicked() {
-                self.show_page(match self.page {
-                    Page::Modpacks => Page::New,
-                    Page::Share | Page::Islands => Page::Pack,
-                    _ => Page::Home,
-                });
+                self.back();
             }
         }
         d.pixel("LOOM", if home { 48.0 } else { 84.0 }, 40.0, 4.0, false, Color32::WHITE);
@@ -609,7 +660,7 @@ impl App {
 
         let sign_in = self.session.sign_in_state();
         let heading = if let SignIn::Code { code, .. } = &sign_in { code.clone() } else { self.title(shown) };
-        d.pixel(&heading, x, 726.0, 11.0, true, white(title));
+        d.faded(title * (1.0 - self.picker_open(&ctx))).short_pixel(&heading, x, 726.0, 11.0, d.w - 160.0, true);
         let line = |text: &str| d.text(x, 850.0, Align2::CENTER_CENTER, 20.0, text, 0.74);
         let main = |label: &str, width: f32, enabled: bool, left: f32| d.primary(label, d.rect(left, 900.0, width, 64.0), enabled);
         let second = |label: &str, left: f32, width: f32, enabled: bool| d.secondary(("second", label), label, d.rect(left, 900.0, width, 64.0), enabled).clicked();
@@ -656,17 +707,10 @@ impl App {
             let notice = self.session.notice();
             let expired = account.as_ref().is_none_or(Account::expired);
             match (&notice, &account) {
-                (Some(n), _) => line(&n.text),
-                (None, None) => line("Sign in with the Microsoft account that owns Minecraft"),
-                _ => {
-                    let (version, mods) = self.packs.get(self.current).map(|(_, p)| (p.version.clone(), p.items.iter().filter(|i| i.on && i.kind == Kind::Mod).count())).unwrap_or_default();
-                    line(&match mods {
-                        0 => format!("Minecraft {version}  ·  Fabric"),
-                        1 => format!("Minecraft {version}  ·  1 mod"),
-                        n => format!("Minecraft {version}  ·  {n} mods"),
-                    })
-                }
-            };
+                (Some(n), _) => _ = line(&n.text),
+                (None, None) => _ = line("Sign in with the Microsoft account that owns Minecraft"),
+                _ => self.picker_button(d),
+            }
             let label = match (expired, notice.is_some(), running) {
                 (true, ..) => "Sign in",
                 (_, true, _) => "Try again",
@@ -705,17 +749,31 @@ impl App {
         self.dots(d);
     }
 
-    /// The packs as dots, a new pack, and the choice between one island and all.
+    /// The packs as dots, a new pack, and the version of Loom.
     fn dots(&mut self, d: &Draw) {
         let n = self.packs.len() as f32;
+        let gap = ((d.w - 640.0) / n).min(22.0);
         for i in 0..self.packs.len() {
-            let x = d.w / 2.0 + (i as f32 - (n - 1.0) / 2.0) * 22.0;
+            let x = d.w / 2.0 + (i as f32 - (n - 1.0) / 2.0) * gap;
             let label = self.title(i);
-            if d.button(("pack", i), &label, d.rect(x - 11.0, 1008.0, 22.0, 40.0), true).clicked() {
+            if d.button(("pack", i), &label, d.rect(x - gap / 2.0, 1008.0, gap, 40.0), true).clicked() {
                 self.go_to(i);
             }
             d.painter.rect_filled(d.rect(x - 4.0, 1024.0, 8.0, 8.0), 0.0, d.white(if i == self.current { 1.0 } else { 0.32 }));
         }
+        self.new_pack_button(d);
+        d.text(d.w - 48.0, 1028.0, Align2::RIGHT_CENTER, 17.0, concat!("Loom ", env!("CARGO_PKG_VERSION")), 0.45);
+    }
+    /// A setting of Loom itself: all islands or only one on the start view.
+    pub fn view_setting(&mut self, d: &Draw) {
+        d.text(d.w - 108.0, 1028.0, Align2::RIGHT_CENTER, 20.0, "Show all islands on the start view", 0.66);
+        if d.toggle("view", "Show all islands on the start view", d.w - 92.0, 1016.0, self.config.shelf) {
+            self.config.shelf ^= true;
+            self.config.save();
+        }
+    }
+
+    pub fn new_pack_button(&mut self, d: &Draw) {
         let r = d.button("new", "New pack", d.rect(40.0, 1000.0, 150.0, 56.0), true);
         let strength = if r.hovered() { 1.0 } else { 0.66 };
         d.strokes(&[(56.0, 1028.0), (72.0, 1028.0)], strength);
@@ -724,18 +782,10 @@ impl App {
         if r.clicked() {
             self.start_draft(d.painter.ctx(), None);
         }
-        let label = if self.config.shelf { "Show one island" } else { "Show all islands" };
-        let w = d.text_width(20.0, label);
-        let r = d.button("view", label, d.rect(d.w - w - 64.0, 1000.0, w + 32.0, 56.0), true);
-        d.text(d.w - 48.0, 1028.0, Align2::RIGHT_CENTER, 20.0, label, if r.hovered() { 1.0 } else { 0.66 });
-        if r.clicked() {
-            self.config.shelf ^= true;
-            self.config.save();
-        }
     }
 
     /// One running game as a row. Returns whether the row and its stop button were clicked.
-    fn game_row(&self, d: &Draw, g: &Game, x: f32, y: f32, w: f32, selected: bool) -> (bool, bool) {
+    fn game_row(&mut self, d: &Draw, g: &Game, x: f32, y: f32, w: f32, selected: bool) -> (bool, bool) {
         let rect = d.rect(x, y, w, 92.0);
         let r = d.button(("game", g.id, x as i32), &g.pack.title, rect, true);
         let hover = d.ui.rect_contains_pointer(rect);
@@ -756,7 +806,10 @@ impl App {
         d.text(x + 132.0, y + 62.0, Align2::LEFT_CENTER, 17.0, &format!("{}  ·  {place}", g.player), 0.66);
         if hover {
             let label = if g.step == Step::Stopping { "Force" } else { "Stop" };
-            let (stop, _) = d.chip(label, x + w - 16.0, y + 26.0);
+            let (stop, left) = d.chip(label, x + w - 16.0, y + 26.0);
+            if g.line.is_open() && self.session.accounts().list.len() > 1 && d.chip("Switch", left - 8.0, y + 26.0).0 {
+                self.popup = Popup::Switch(g.id);
+            }
             return (r.clicked(), stop);
         }
         d.text(x + w - 16.0, y + 46.0, Align2::RIGHT_CENTER, 17.0, &minutes(g.since), 0.66);
@@ -777,7 +830,7 @@ impl App {
             d.painter.rect_filled(rect, 6.0 * d.s, Color32::from_rgb(15, 16, 18));
             blocker
         };
-        if self.choice_popup(d) {
+        if self.picker(d, games) || self.choice_popup(d) {
             if outside.clicked() {
                 self.popup = Popup::None;
             }
@@ -813,9 +866,10 @@ impl App {
             }
         } else {
             let accounts = self.session.accounts();
-            let now = self.account().map(|a| a.uuid);
+            let game = if let Popup::Switch(id) = self.popup { games.iter().find(|g| g.id == id) } else { None };
+            let now = game.map(|g| g.uuid.clone()).or(self.account().map(|a| a.uuid));
             let (w, h) = (420.0, 64.0 * (accounts.list.len() + 1) as f32 + 24.0);
-            let (x, top) = (d.w / 2.0 - w / 2.0 + 60.0, 884.0 - h);
+            let (x, top) = if game.is_some() { (d.w - 176.0 - w, 100.0) } else { (d.w / 2.0 - w / 2.0 + 60.0, 884.0 - h) };
             panel(d.rect(x, top, w, h));
             for (i, a) in accounts.list.iter().enumerate() {
                 let y = top + 12.0 + 64.0 * i as f32;
@@ -827,8 +881,14 @@ impl App {
                 d.face(self.face(&a.uuid), &a.name, x + 28.0, y + 14.0, 36.0);
                 d.text(x + 80.0, y + 32.0, Align2::LEFT_CENTER, 20.0, &a.name, 1.0);
                 if r.clicked() {
-                    let uuid = a.uuid.clone();
-                    self.change_pack(|p| p.account = uuid);
+                    if let Some(g) = game {
+                        if now.as_ref() != Some(&a.uuid) {
+                            self.session.switch(g.id, &a.uuid);
+                        }
+                    } else {
+                        let uuid = a.uuid.clone();
+                        self.change_pack(|p| p.account = uuid);
+                    }
                     self.popup = Popup::None;
                 }
             }
@@ -883,6 +943,11 @@ impl App {
             y += 92.0;
         }
         y += 24.0;
+        if d.setting("Switch inside the game", "All mods in a game could then use your accounts. Loom can always switch them", x, 940.0, w - 32.0, self.config.switch_in_game) {
+            self.config.switch_in_game ^= true;
+            self.config.save();
+            self.session.let_games_ask(self.config.switch_in_game);
+        }
         match self.session.sign_in_state() {
             SignIn::Idle => {
                 if d.primary("Add account", d.rect(x, y, 340.0, 64.0), true) {
@@ -1068,13 +1133,28 @@ impl App {
                 self.events.extend([vec![egui::Event::PointerMoved(pos)], vec![button(true)], vec![button(false)]]);
                 continue;
             }
+            if let Some((x, y)) = action.strip_prefix("hover:").and_then(|p| p.split_once('x')) {
+                self.events.push_back(vec![egui::Event::PointerMoved(pos2(x.parse().expect("x"), y.parse().expect("y")))]);
+                continue;
+            }
+            if let Some(key) = action.strip_prefix("key:").and_then(Key::from_name) {
+                let press = |pressed| vec![egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE }];
+                self.events.extend([press(true), press(false)]);
+                continue;
+            }
+            if let Some((w, h)) = action.strip_prefix("size:").and_then(|p| p.split_once('x')) {
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(w.parse().expect("width"), h.parse().expect("height"))));
+                continue;
+            }
             if let Some(text) = action.strip_prefix("type:") {
                 self.events.push_back(vec![egui::Event::Text(text.to_owned())]);
                 continue;
             }
             if let Some(lines) = action.strip_prefix("wheel:") {
-                // Over the list, wherever the click before went.
-                self.events.push_back(vec![egui::Event::PointerMoved(pos2(700.0, 300.0))]);
+                // Over the list, wherever the click before went. `wheel:-90@200x400` scrolls somewhere else.
+                let (lines, at) = lines.split_once('@').unwrap_or((lines, "700x300"));
+                let (x, y) = at.split_once('x').expect("position");
+                self.events.push_back(vec![egui::Event::PointerMoved(pos2(x.parse().expect("x"), y.parse().expect("y")))]);
                 let delta = vec2(0.0, lines.parse().expect("points"));
                 self.events.push_back(vec![egui::Event::MouseWheel {
                     unit: egui::MouseWheelUnit::Point,
@@ -1100,6 +1180,7 @@ impl App {
                 "new" => self.start_draft(ctx, self.packs.first().map(|(_, p)| ("Loom".to_owned(), p.title.clone())).as_ref().map(|(a, b)| (a.as_str(), b.as_str()))),
                 "pack" => self.open_pack(ctx),
                 "settings" => self.tab = Tab::Settings,
+                "client" => self.tab = Tab::Client,
                 "islands" => self.show_page(Page::Islands),
                 "import" => {
                     let from = std::env::var("LOOM_FROM").unwrap_or("NoRisk|Test".into());
@@ -1115,6 +1196,8 @@ impl App {
                 "share" => self.open_share(),
                 "save" => self.save_share(ctx, std::env::var_os("LOOM_FILE").map(Into::into)),
                 "modpacks" => self.open_finder(),
+                "library" => self.show_page(Page::Library),
+                "packs" => self.open_picker(),
                 "one" => self.config.shelf = false,
                 "file" => self.take_file(ctx, std::env::var("LOOM_FILE").unwrap_or_default().into()),
                 "logs" => {
@@ -1141,6 +1224,27 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use super::{Page, walk};
+
+    #[test]
+    fn back_leads_to_where_a_page_was_opened() {
+        let (mut trail, mut page) = (Vec::new(), Page::Home);
+        let mut go = |next| {
+            walk(&mut trail, page, next);
+            page = next;
+            trail.clone()
+        };
+        go(Page::Library);
+        assert!(go(Page::Share) == [Page::Home, Page::Library]);
+        assert!(go(Page::Library) == [Page::Home]);
+        go(Page::New);
+        go(Page::Modpacks);
+        // A found modpack opens the page for new packs again.
+        assert!(go(Page::New) == [Page::Home, Page::Library]);
+        assert!(go(Page::New) == [Page::Home, Page::Library]);
+        assert!(go(Page::Home).is_empty());
+    }
+
     /// Without eframe's clipboard feature, copying the sign-in code silently does nothing.
     #[test]
     fn clipboard_support_is_compiled_in() {

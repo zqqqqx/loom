@@ -1,0 +1,165 @@
+package loom.client;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.fabricmc.loader.api.FabricLoader;
+
+/** All settings, and the file they are kept in. */
+public final class Options {
+	public record Group(String name, List<Option> options) { }
+	public record Module(Option option, String text, List<Group> groups) { }
+
+	public static final List<Module> MODULES = new ArrayList<>();
+	public static final Map<String, Option> ALL = new LinkedHashMap<>();
+	/** Places of the parts on the screen: anchor x, anchor y, offset x, offset y. */
+	public static final Map<String, float[]> PLACES = new LinkedHashMap<>();
+	/** The launcher says where. One file for all packs, or one for this pack. */
+	private static final Path FILE = Path.of(System.getProperty("loom.settings", FabricLoader.getInstance().getConfigDir().resolve("loom.json").toString()));
+	/** What was changed here and is not in the file yet. */
+	private static final Set<Option> CHANGED = new HashSet<>();
+	private static boolean moved, loading;
+
+	static {
+		try (var in = new InputStreamReader(Options.class.getResourceAsStream("/options.json"), StandardCharsets.UTF_8)) {
+			for (JsonElement e : JsonParser.parseReader(in).getAsJsonArray()) readModule(e.getAsJsonObject());
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+		load();
+	}
+
+	private Options() { }
+
+	public static Option get(String id) {
+		Option o = ALL.get(id);
+		if (o == null) throw new IllegalArgumentException("No such option: " + id);
+		return o;
+	}
+
+	private static void readModule(JsonObject m) {
+		String name = m.get("name").getAsString();
+		Option own = add(new Option(m.get("id").getAsString(), name, "", "", Option.Type.TOGGLE), 1, null);
+		List<Group> groups = new ArrayList<>();
+		for (JsonElement g : m.getAsJsonArray("groups")) {
+			String group = g.getAsJsonObject().get("name").getAsString();
+			List<Option> list = new ArrayList<>();
+			String where = name.equals(group) ? name : name + "  >  " + group;
+			for (JsonElement o : g.getAsJsonObject().getAsJsonArray("options")) list.add(read(o.getAsJsonObject(), where, own));
+			groups.add(new Group(group, list));
+		}
+		MODULES.add(new Module(own, m.get("text").getAsString(), groups));
+	}
+	private static Option read(JsonObject o, String where, Option parent) {
+		Option.Type type = o.has("type") ? Option.Type.valueOf(o.get("type").getAsString().toUpperCase(java.util.Locale.ROOT)) : o.has("min") ? Option.Type.NUMBER : Option.Type.TOGGLE;
+		var out = new Option(o.get("id").getAsString(), o.get("name").getAsString(), where, o.has("words") ? o.get("words").getAsString() : "", type);
+		if (o.has("min")) {
+			out.min = o.get("min").getAsDouble();
+			out.max = o.get("max").getAsDouble();
+			out.step = o.get("step").getAsDouble();
+		}
+		if (o.has("unit")) out.unit = o.get("unit").getAsString();
+		if (o.has("choices")) out.choices = o.getAsJsonArray("choices").asList().stream().map(JsonElement::getAsString).toList();
+		add(out, o.has("value") ? o.get("value").getAsDouble() : o.has("on") && o.get("on").getAsBoolean() ? 1 : 0, parent);
+		if (o.has("options")) for (JsonElement c : o.getAsJsonArray("options")) read(c.getAsJsonObject(), where, out);
+		return out;
+	}
+	private static Option add(Option o, double value, Option parent) {
+		o.parent = parent;
+		o.usual = value;
+		if (parent != null) parent.options.add(o);
+		if (ALL.put(o.id, o) != null) throw new IllegalStateException("Twice: " + o.id);
+		loading = true;
+		o.set(value);
+		loading = false;
+		return o;
+	}
+
+	static void changed(Option o) {
+		if (!loading && ALL.get(o.id) == o) CHANGED.add(o);
+	}
+
+	/** Reads the file again, for example after the launcher changed it. Unknown names are left alone. */
+	public static void load() {
+		if (!Files.exists(FILE)) return;
+		loading = true;
+		// Changes made here a moment ago win over the file.
+		ALL.values().stream().filter(o -> !CHANGED.contains(o)).forEach(o -> o.set(o.usual));
+		if (!moved) PLACES.clear();
+		try {
+			JsonObject root = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
+			if (root.has("values")) root.getAsJsonObject("values").entrySet().forEach(e -> {
+				Option o = ALL.get(e.getKey());
+				if (o != null && !CHANGED.contains(o)) o.set(e.getValue().getAsDouble());
+			});
+			if (root.has("places") && !moved) root.getAsJsonObject("places").entrySet().forEach(e -> {
+				var a = e.getValue().getAsJsonArray();
+				PLACES.put(e.getKey(), new float[] { a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat(), a.get(3).getAsFloat() });
+			});
+		} catch (IOException | RuntimeException e) {
+			// A broken file must not keep the game from starting. It is kept for a look and replaced on the next change.
+			Loom.LOG.warn("Could not read {}: {}", FILE, e.toString());
+			try {
+				Files.copy(FILE, FILE.resolveSibling(FILE.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException ignored) { }
+		} finally {
+			loading = false;
+		}
+	}
+
+	public static void placed() {
+		moved = true;
+	}
+
+	/** Writes what changed here into the file. Everything else in it stays, another game or the launcher may have written it. */
+	public static void save() {
+		if (CHANGED.isEmpty() && !moved) return;
+		Map<String, Double> values = new HashMap<>();
+		// Only what differs from the standard is stored.
+		CHANGED.forEach(o -> values.put(o.id, o.get() == o.usual ? null : o.get()));
+		JsonElement places = moved ? Loom.GSON.toJsonTree(PLACES) : null;
+		CHANGED.clear();
+		moved = false;
+		Thread.ofVirtual().start(() -> write(values, places));
+	}
+	private static synchronized void write(Map<String, Double> values, JsonElement places) {
+		try {
+			JsonObject root;
+			try {
+				root = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
+			} catch (NoSuchFileException | RuntimeException e) {
+				root = new JsonObject();
+			}
+			JsonObject all = root.has("values") ? root.getAsJsonObject("values") : new JsonObject();
+			values.forEach((id, v) -> {
+				if (v == null) all.remove(id);
+				else all.addProperty(id, v);
+			});
+			root.add("values", all);
+			if (places != null) root.add("places", places);
+			String text = Loom.GSON.toJson(root);
+			Path part = FILE.resolveSibling(FILE.getFileName() + ".part");
+			Files.createDirectories(FILE.toAbsolutePath().getParent());
+			Files.writeString(part, text);
+			Files.move(part, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			// Other games that use the same file read it again.
+			Bridge.send("saved", true);
+		} catch (IOException e) {
+			Loom.LOG.warn("Could not save the settings: {}", e.toString());
+		}
+	}
+}

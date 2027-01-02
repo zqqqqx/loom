@@ -23,7 +23,7 @@ pub struct Share {
 }
 impl Default for Share {
     fn default() -> Self {
-        Self { take: Take { settings: true, mod_settings: true, packs: true, servers: false, worlds: false }, saving: None, done: None }
+        Self { take: Take { settings: true, mod_settings: true, packs: true, servers: false, worlds: false, client: false }, saving: None, done: None }
     }
 }
 

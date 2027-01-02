@@ -27,6 +27,16 @@ pub struct Draw<'a> {
     pub alpha: f32,
 }
 
+/// The dots of a letter in the game's font.
+fn glyph(font: &[bool], c: u8) -> Vec<(usize, usize)> {
+    let (x, y) = (usize::from(c % 16) * 8, usize::from(c / 16) * 8);
+    (0..64).map(|i| (i % 8, i / 8)).filter(|(i, j)| font[(y + j) * 128 + x + i]).collect()
+}
+/// How far the next letter is away. A space has no dots.
+fn advance(glyph: &[(usize, usize)]) -> usize {
+    glyph.iter().map(|g| g.0).max().map_or(4, |w| w + 2)
+}
+
 impl Draw<'_> {
     pub fn at(&self, x: f32, y: f32) -> Pos2 {
         self.origin + vec2(x, y) * self.s
@@ -68,15 +78,9 @@ impl Draw<'_> {
         let px = (px * self.s * scale).round().max(1.0) / scale;
         let (mut width, mut dots) = (0, Vec::new());
         for c in text.bytes().filter(u8::is_ascii) {
-            let (cx, cy) = (usize::from(c % 16) * 8, usize::from(c / 16) * 8);
-            let glyph: Vec<(usize, usize)> = (0..64).map(|i| (i % 8, i / 8)).filter(|(i, j)| font[(cy + j) * 128 + cx + i]).collect();
-            width += match glyph.iter().map(|g| g.0).max() {
-                Some(w) => {
-                    dots.extend(glyph.iter().map(|(i, j)| (width + i, *j)));
-                    w + 2
-                }
-                None => 4,
-            };
+            let glyph = glyph(font, c);
+            dots.extend(glyph.iter().map(|(i, j)| (width + i, *j)));
+            width += advance(&glyph);
         }
         let left = if centred { pos.x - width.saturating_sub(1) as f32 * px / 2.0 } else { pos.x };
         let origin = pos2((left * scale).round() / scale, (pos.y * scale).round() / scale);
@@ -85,6 +89,22 @@ impl Draw<'_> {
             mesh.add_colored_rect(Rect::from_min_size(origin + vec2(i as f32, j as f32) * px, Vec2::splat(px)), color);
         }
         self.painter.add(mesh);
+    }
+
+    /// The same, but smaller and then cut off if it is wider than `width`.
+    pub fn short_pixel(&self, text: &str, x: f32, y: f32, px: f32, width: f32, centred: bool) {
+        let dots = |t: &str| t.bytes().filter(u8::is_ascii).map(|c| self.font.map_or(5, |f| advance(&glyph(f, c)))).sum::<usize>() as f32;
+        // Dots are whole pixels, otherwise they would be rounded up again and not fit.
+        let dot = self.s * self.painter.ctx().pixels_per_point();
+        let whole = |px: f32| (px * dot).floor().max(1.0) / dot;
+        let small = (whole((width / dots(text).max(1.0)).max(px / 2.0))).min(px);
+        let mut short = text.to_owned();
+        let mut letters = text.chars().count();
+        while dots(&short) * small > width && letters > 0 {
+            letters -= 1;
+            short = format!("{}...", text.chars().take(letters).collect::<String>().trim_end());
+        }
+        self.pixel(&short, x, y + (px - small) * 4.0, small, centred, Color32::WHITE);
     }
 
     pub fn button(&self, id: impl std::hash::Hash + std::fmt::Debug, label: &str, rect: Rect, enabled: bool) -> Response {
@@ -111,6 +131,15 @@ impl Draw<'_> {
         let color = self.white(if enabled { 1.0 } else { 0.5 });
         self.painter.text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(20.0 * self.s), color);
         r
+    }
+    /// Text that only gets a box while the mouse is over it, or as long as it is `open`.
+    pub fn quiet(&self, id: impl std::hash::Hash + std::fmt::Debug, label: &str, rect: Rect, enabled: bool, open: bool) -> bool {
+        let r = self.button(id, label, rect, enabled);
+        let t = self.painter.ctx().animate_bool_with_time(r.id, enabled && (r.hovered() || open), 0.15);
+        self.fill(rect, 0.1 * t);
+        let pos = rect.left_center() + vec2(16.0 * self.s, 0.0);
+        self.painter.text(pos, Align2::LEFT_CENTER, label, FontId::proportional(20.0 * self.s), self.white(if enabled { 0.74 + 0.26 * t } else { 0.35 }));
+        r.clicked()
     }
     /// A small button that is as wide as its text, with its right edge at `right`. Returns its left edge too.
     pub fn chip(&self, label: &str, right: f32, y: f32) -> (bool, f32) {
@@ -143,7 +172,13 @@ impl Draw<'_> {
     }
     /// One line of text that ends with dots if it does not fit.
     pub fn short_text(&self, x: f32, y: f32, size: f32, text: &str, width: f32, alpha: f32) {
-        let mut job = egui::text::LayoutJob::simple_singleline(text.replace('\n', " "), FontId::proportional(size * self.s), self.white(alpha));
+        self.short(x, y, FontId::proportional(size * self.s), text, width, alpha);
+    }
+    pub fn short_strong(&self, x: f32, y: f32, text: &str, width: f32) {
+        self.short(x, y, FontId::new(20.0 * self.s, bold()), text, width, 1.0);
+    }
+    fn short(&self, x: f32, y: f32, font: FontId, text: &str, width: f32, alpha: f32) {
+        let mut job = egui::text::LayoutJob::simple_singleline(text.replace('\n', " "), font, self.white(alpha));
         job.wrap = egui::text::TextWrapping::truncate_at_width(width * self.s);
         let galley = self.painter.layout_job(job);
         let pos = self.at(x, y) - vec2(0.0, galley.size().y / 2.0);
@@ -161,6 +196,9 @@ impl Draw<'_> {
     }
     /// A text field. Returns whether the text changed.
     pub fn input(&self, id: &str, rect: Rect, text: &mut String, hint: &str) -> bool {
+        self.edit(id, rect, text, hint).changed()
+    }
+    pub fn edit(&self, id: &str, rect: Rect, text: &mut String, hint: &str) -> Response {
         self.fill(rect, 0.07);
         let inner = rect.shrink2(vec2(18.0 * self.s, (rect.height() - 28.0 * self.s) / 2.0));
         let mut child = egui::Ui::new(self.painter.ctx().clone(), self.ui.scope_id().with(id), egui::UiBuilder::new().layer_id(self.ui.layer_id()).max_rect(inner));
@@ -175,7 +213,7 @@ impl Draw<'_> {
         if r.has_focus() {
             self.painter.rect_stroke(rect, 4.0 * self.s, Stroke::new(2.0 * self.s, self.white(0.9)), egui::StrokeKind::Inside);
         }
-        r.changed()
+        r
     }
     pub fn toggle(&self, id: impl std::hash::Hash + std::fmt::Debug, label: &str, x: f32, y: f32, on: bool) -> bool {
         let rect = self.rect(x, y, 44.0, 24.0);

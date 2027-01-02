@@ -62,6 +62,8 @@ pub struct PackFile {
     pub waiting: Vec<Waiting>,
     /// Gigabytes for the game, 0 for Mojang's own choice.
     pub memory: u32,
+    /// Starts without Loom's own mod.
+    pub plain: bool,
     /// The list before the last update, for undo.
     pub before: Option<Vec<Item>>,
     pub created: String,
@@ -89,6 +91,8 @@ pub struct Take {
     pub packs: bool,
     pub servers: bool,
     pub worlds: bool,
+    /// Settings of another client, for Loom's modules.
+    pub client: bool,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -117,7 +121,7 @@ pub fn load(folder: &str) -> Option<PackFile> {
 
 /// The result of a change in the background, without losing a name or island chosen in the meantime.
 pub fn merge(now: PackFile, done: PackFile) -> PackFile {
-    PackFile { title: now.title, island: now.island, account: now.account, memory: now.memory, ..done }
+    PackFile { title: now.title, island: now.island, account: now.account, memory: now.memory, plain: now.plain, ..done }
 }
 
 pub fn save(folder: &str, pack: &PackFile) -> Result<()> {
@@ -426,6 +430,11 @@ pub fn create(title: &str, minecraft: &str, island: &str, source: Option<(&Sourc
         }
         apply(&dir, &[], &plan.items, progress)?;
         let pack = PackFile { title: title.into(), version: minecraft.into(), island: island.into(), items: plan.items, waiting: plan.waiting, created: crate::logs::stamp(), ..PackFile::default() };
+        if let Some((source, _)) = source.filter(|(_, take)| take.client)
+            && let Some((_, settings)) = crate::client::find(source)
+        {
+            crate::client::keep(&folder, &settings)?;
+        }
         save(&folder, &pack)
     })();
     if result.is_err() && dir.exists() {
@@ -433,6 +442,22 @@ pub fn create(title: &str, minecraft: &str, island: &str, source: Option<(&Sourc
         let _ = fs::remove_dir_all(&dir);
     }
     result.map(|()| folder)
+}
+
+/// A complete second pack, with its worlds.
+pub fn duplicate(title: &str, folder: &str, pack: &PackFile) -> Result<String> {
+    let dir = game::pack_dir(folder);
+    let source = Source { title: pack.title.clone(), version: pack.version.clone(), dir: dir.clone(), items: pack.items.clone(), ..Source::default() };
+    let plan = Plan { items: pack.items.clone(), waiting: pack.waiting.clone() };
+    let new = create(title, &pack.version, &pack.island, Some((&source, Take { settings: true, mod_settings: true, packs: true, servers: true, worlds: true, client: false })), plan, &|_, _| true)?;
+    for name in ["island.txt", "client.json"] {
+        if dir.join(name).exists() {
+            fs::copy(dir.join(name), game::pack_dir(&new).join(name)).map_err(text)?;
+        }
+    }
+    let made = load(&new).ok_or("Could not read the new pack")?;
+    save(&new, &PackFile { account: pack.account.clone(), memory: pack.memory, plain: pack.plain, ..made })?;
+    Ok(new)
 }
 
 /// What changed, for the line under the list.
@@ -755,13 +780,27 @@ mod tests {
             fs::write(dir.join(name), text).unwrap();
         }
         let source = Source { title: "old".into(), version: "26.3".into(), dir: dir.clone(), items: p.items, ..Source::default() };
-        let take = Take { settings: true, mod_settings: true, packs: true, servers: true, worlds: false };
+        let take = Take { settings: true, mod_settings: true, packs: true, servers: true, worlds: false, client: false };
         let plan = plan(&source, "26.3", "0.20.1").unwrap();
         let new = game::pack_dir(&create("old", "26.3", "cherry", Some((&source, take)), plan, &|_, _| true).unwrap());
         assert!(new != dir && new.join("config/a.json").exists() && new.join("servers.dat").exists() && !new.join("saves").exists());
         fs::write(new.join("options.txt"), "fov:2").unwrap();
         assert_eq!(fs::read_to_string(dir.join("options.txt")).unwrap(), "fov:1");
         assert_eq!(fs::read_dir(new.join("mods")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_duplicate_has_worlds_settings_and_island_of_its_own() {
+        let (folder, p) = pack("twin", vec![Item { on: false, ..fake("twin", "1", "", "") }]);
+        let dir = game::pack_dir(&folder);
+        fs::create_dir_all(dir.join("saves/w")).unwrap();
+        fs::write(dir.join("saves/w/level.dat"), "w").unwrap();
+        fs::write(dir.join("island.txt"), "i").unwrap();
+        let p = PackFile { island: "own".into(), memory: 6, account: "me".into(), ..p };
+        let new = duplicate("twin copy", &folder, &p).unwrap();
+        let (copy, there) = (load(&new).unwrap(), game::pack_dir(&new));
+        assert_eq!((copy.title.as_str(), copy.island.as_str(), copy.memory, copy.account.as_str(), copy.items), ("twin copy", "own", 6, "me", p.items));
+        assert!(new != folder && there.join("saves/w/level.dat").exists() && there.join("island.txt").exists());
     }
 
     #[test]
@@ -772,7 +811,7 @@ mod tests {
             fs::write(root.join(file), text).unwrap();
         }
         let source = Source { dir: root.join("own"), shared: Some(root.join("shared")), ..Source::default() };
-        take_over(&source, &root.join("to"), Take { settings: true, mod_settings: true, packs: false, servers: false, worlds: false }).unwrap();
+        take_over(&source, &root.join("to"), Take { settings: true, mod_settings: true, packs: false, servers: false, worlds: false, client: false }).unwrap();
         assert_eq!(fs::read_to_string(root.join("to/options.txt")).unwrap(), "right");
         assert!(root.join("to/config/a").exists() && !root.join("to/config/b").exists());
     }
@@ -786,7 +825,7 @@ mod tests {
             fs::write(base.join("options.txt"), text).unwrap();
             fs::write(base.join("config").join(text), text).unwrap();
         }
-        let take = Take { settings: true, mod_settings: true, packs: false, servers: false, worlds: false };
+        let take = Take { settings: true, mod_settings: true, packs: false, servers: false, worlds: false, client: false };
         copy_settings(&folder, &Source { dir: other, ..Source::default() }, take).unwrap();
         assert_eq!(fs::read_to_string(dir.join("options.txt")).unwrap(), "theirs");
         restore_settings(&folder).unwrap();

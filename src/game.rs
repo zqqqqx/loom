@@ -197,7 +197,14 @@ fn fill(argument: &str, values: &dyn Fn(&str) -> String) -> String {
 }
 
 /// Starts the game in `dir`. Everything it prints goes to `log`, which stays open as long as the game runs.
-pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u32) -> Result<Child> {
+/// What Loom's own mod gets to know.
+pub struct Client {
+    pub jar: PathBuf,
+    pub settings: PathBuf,
+    pub bridge: String,
+}
+
+pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u32, client: Option<&Client>) -> Result<Child> {
     let root = root();
     let natives = root.join("natives").join(&ready.version);
     fs::create_dir_all(dir).and_then(|()| fs::create_dir_all(&natives)).map_err(|e| format!("Could not create the pack folder: {e}"))?;
@@ -223,6 +230,9 @@ pub fn start(ready: &Ready, account: &Account, dir: &Path, log: &Path, memory: u
         .args(ready.jvm.iter().filter(|a| memory == 0 || !a.starts_with("-Xm")).map(|a| fill(a, &values)))
         .args((memory > 0).then(|| format!("-Xmx{memory}G")))
         .args(["-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8"])
+        .args(client.iter().flat_map(|c| [format!("-Dfabric.addMods={}", c.jar.display()), format!("-Dloom.settings={}", c.settings.display())]))
+        // Not as an argument, those can be seen by every program.
+        .envs(client.iter().map(|c| ("LOOM_BRIDGE", &c.bridge)))
         .arg(&ready.main_class)
         .args(ready.game.iter().map(|a| fill(a, &values)))
         .current_dir(dir)

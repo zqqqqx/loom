@@ -1,0 +1,14 @@
+{
+	"schemaVersion": 1,
+	"id": "loom-client",
+	"version": "${version}",
+	"name": "Loom",
+	"description": "Small things that make playing nicer, controlled from the Loom launcher.",
+	"authors": ["zqqqqx"],
+	"contact": { "sources": "https://github.com/zqqqqx/loom" },
+	"license": "GPL-3.0-only",
+	"environment": "client",
+	"entrypoints": { "client": ["loom.client.Loom"] },
+	"mixins": ["loom-client.mixins.json"],
+	"depends": { "fabricloader": ">=0.20.1", "minecraft": "${game}", "java": ">=25" }
+}

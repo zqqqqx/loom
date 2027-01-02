@@ -1,0 +1,35 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+def api = ['26.3': '0.170.0+26.3', '26.4.1': '0.170.1+26.4.1'][game]
+base.archivesName = "loom-client-${game}"
+layout.buildDirectory = file("build/${game}")
+
+// Only what really differs between the games lives in its own folder.
+sourceSets.main.java.srcDir "src/game-${game}/java"
+
+dependencies {
+	minecraft "com.mojang:minecraft:${game}"
+	implementation "net.fabricmc:fabric-loader:${loader_version}"
+	// Only the tests need it. The mod itself also runs in a pack without Fabric API.
+	localRuntime "net.fabricmc.fabric-api:fabric-api:${api}"
+}
+
+processResources {
+	def values = [version: project.version, game: game == '26.3' ? '~26.3' : '~26.4']
+	inputs.properties values
+	filesMatching('fabric.mod.json') { expand values }
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+
+// A real game with a test world: gradlew runClientGameTest
+fabricApi.configureTests {
+	createSourceSet = true
+	modId = 'loom-client-test'
+	enableGameTests = false
+	enableClientGameTests = true
+	eula = true
+}
+dependencies { gametestImplementation "net.fabricmc.fabric-api:fabric-api:${api}" }

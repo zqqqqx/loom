@@ -55,6 +55,8 @@ pub struct Draft {
     /// Finished and total bytes while the pack is created.
     loaded: Arc<Mutex<(u64, u64)>>,
     pub island: usize,
+    /// Another client whose settings can come along, and how many.
+    client: Option<(&'static str, usize)>,
 }
 
 impl Draft {
@@ -66,6 +68,7 @@ impl Draft {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
     Items(Kind),
+    Client,
     Settings,
 }
 
@@ -92,14 +95,32 @@ pub struct Inside {
     pub working: Option<Task<Done>>,
     pub message: String,
     fast_open: bool,
-    scroll: f32,
+    pub scroll: f32,
     take: Option<Take>,
     copy_from: usize,
     sources: Vec<Source>,
-    sure: bool,
+    /// The next click on delete really deletes.
+    pub sure: bool,
+    /// Client settings as last read, with the time of the file.
+    client: Option<(PathBuf, Option<std::time::SystemTime>, crate::client::Settings)>,
+}
+impl Inside {
+    /// Reads the file only if it changed.
+    pub fn client(&mut self, file: &std::path::Path) -> Result<crate::client::Settings> {
+        let time = std::fs::metadata(file).and_then(|m| m.modified()).ok();
+        if let Some((path, seen, s)) = &self.client
+            && path == file
+            && *seen == time
+        {
+            return Ok(s.clone());
+        }
+        let s = crate::client::Settings::load(file)?;
+        self.client = Some((file.into(), time, s.clone()));
+        Ok(s)
+    }
 }
 
-const ALL: Take = Take { settings: true, mod_settings: true, packs: true, servers: true, worlds: false };
+const ALL: Take = Take { settings: true, mod_settings: true, packs: true, servers: true, worlds: false, client: true };
 
 impl App {
     pub fn start_draft(&mut self, ctx: &egui::Context, from: Option<(&str, &str)>) {
@@ -118,6 +139,7 @@ impl App {
             planning: None,
             creating: None,
             loaded: Arc::default(),
+            client: None,
             island: random / 97 % islands::NAMES.len(),
         });
         self.show_page(Page::New);
@@ -137,6 +159,7 @@ impl App {
                 },
             );
         }
+        d.client = d.from.and_then(|i| crate::client::find(&d.sources[i])).map(|(name, s)| (name, s.values.len())).filter(|(_, n)| *n > 0);
         d.plan = None;
         d.planning = d.from.map(|i| {
             let (mut source, version) = (d.sources[i].clone(), d.version.clone());
@@ -190,6 +213,7 @@ impl App {
     /// Takes results from the background.
     pub fn collect(&mut self, ctx: &egui::Context) {
         self.collect_sharing(ctx);
+        self.collect_library();
         if let Some(Ok(meta)) = Task::poll(&mut self.loading_meta) {
             self.meta = meta;
             if let Some(d) = &mut self.draft
@@ -403,6 +427,12 @@ impl App {
                     *value = !*value;
                 }
             }
+            if let Some((client, count)) = draft.client {
+                let value = &mut draft.take.client;
+                if d.setting("Client settings", &format!("{count} from {client}, for Loom's modules"), x + half + 16.0, 742.0, half - 16.0, *value) && !busy {
+                    *value = !*value;
+                }
+            }
         }
         d.text(x, 836.0, Align2::LEFT_CENTER, 20.0, "Name", 0.66);
         let Some(draft) = &mut self.draft else { return };
@@ -428,9 +458,11 @@ impl App {
         let ctx = d.painter.ctx().clone();
         let (x, w) = (d.w / 2.0 - 80.0, d.w / 2.0 - 16.0);
         let Some((_, pack)) = self.packs.get(self.current).cloned() else { return };
-        d.pixel(&pack.title, x, 136.0, 8.0, false, Color32::WHITE);
+        d.short_pixel(&pack.title, x, 136.0, 8.0, w, false);
         let mut tx = x;
-        for (tab, label) in [(Tab::Items(Kind::Mod), "Mods"), (Tab::Items(Kind::ResourcePack), "Resource packs"), (Tab::Items(Kind::Shader), "Shaders"), (Tab::Settings, "Settings")] {
+        for (tab, label) in
+            [(Tab::Items(Kind::Mod), "Mods"), (Tab::Items(Kind::ResourcePack), "Resource packs"), (Tab::Items(Kind::Shader), "Shaders"), (Tab::Client, "Client"), (Tab::Settings, "Settings")]
+        {
             let tw = d.text_width(20.0, label);
             let on = self.tab == tab;
             if d.button(("tab", label), label, d.rect(tx - 12.0, 228.0, tw + 24.0, 48.0), true).clicked() && !on {
@@ -449,6 +481,7 @@ impl App {
         }
         match self.tab {
             Tab::Items(kind) => self.items_tab(d, &ctx, &pack, kind, x, w),
+            Tab::Client => self.client_tab(d, &pack, x, w),
             Tab::Settings => self.settings_tab(d, &ctx, &pack, x, w),
         }
     }
@@ -760,15 +793,7 @@ impl App {
         let running = self.session.games().iter().any(|g| g.pack.folder == folder);
         let label = if self.inside.sure { "Really delete" } else { "Delete pack" };
         if d.secondary("delete", label, d.rect(x, 952.0, 180.0, 56.0), !running && self.inside.working.is_none()).clicked() {
-            if !self.inside.sure {
-                self.inside.sure = true;
-                self.inside.message = "The pack and its worlds go to the recycle bin".into();
-            } else if let Err(e) = packs::delete(&folder) {
-                self.inside.message = e;
-            } else {
-                self.reload_packs(None);
-                if self.packs.is_empty() { self.start_draft(ctx, None) } else { self.show_page(Page::Home) }
-            }
+            self.delete_pack(ctx);
         }
     }
 

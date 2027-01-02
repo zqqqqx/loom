@@ -1,11 +1,13 @@
 //! Accounts and running games. Work happens on threads, the window only looks at the current state.
 use crate::{
     account::{self, Account, Accounts},
-    game,
+    bridge::{self, Line, Said},
+    client, game,
     games::{self, Game, Pack, Step},
     logs,
     net::AGENT,
 };
+use serde_json::json;
 use std::{
     collections::HashMap,
     fs,
@@ -45,6 +47,8 @@ struct Shared {
     notice: Mutex<Option<Notice>>,
     faces: Mutex<HashMap<String, Face>>,
     cancel: AtomicBool,
+    /// Games may ask for another account by themselves.
+    ask: AtomicBool,
     next: AtomicU64,
     /// Two starts must not download the same files at the same time.
     prepare: Mutex<()>,
@@ -67,6 +71,7 @@ impl Session {
             notice: Mutex::default(),
             faces: Mutex::default(),
             cancel: AtomicBool::new(false),
+            ask: AtomicBool::new(true),
             next: AtomicU64::new(1),
             prepare: Mutex::new(()),
             changed: Box::new(changed),
@@ -110,6 +115,7 @@ impl Session {
         if let Err(e) = result {
             self.tell(e, None);
         }
+        self.send_accounts();
         self.changed();
     }
 
@@ -194,6 +200,8 @@ impl Session {
             tail: Arc::default(),
             dir: None,
             pid: None,
+            line: Default::default(),
+            settings: PathBuf::new(),
         });
         self.changed();
         let (s, pack, account) = (self.clone(), pack.clone(), account.clone());
@@ -252,7 +260,8 @@ impl Session {
         }
         let log = games::new_log(&pack.folder, number).map_err(plain)?;
         fs::create_dir_all(&dir).and_then(|()| fs::write(dir.join("loom-run.txt"), log.to_string_lossy().as_bytes())).map_err(|e| plain(format!("Could not write to the pack folder: {e}")))?;
-        let mut child = game::start(&ready, &account, &dir, &log, pack.memory).map_err(plain)?;
+        let client = if pack.plain { None } else { self.client(id, pack).map_err(plain)? };
+        let mut child = game::start(&ready, &account, &dir, &log, pack.memory, client.as_ref()).map_err(plain)?;
         let mut tail = Arc::default();
         self.update(id, |g| {
             g.log = log.clone();
@@ -283,6 +292,75 @@ impl Session {
         let crashed = log.with_extension("crashed.log");
         let log = if fs::rename(&log, &crashed).is_ok() { crashed } else { log };
         Err(Notice { text: format!("{} closed unexpectedly", pack.title), log: Some(log) })
+    }
+
+    /// Loom's mod for a game that is about to start, and the connection to it.
+    fn client(&self, id: u64, pack: &Pack) -> crate::net::Result<Option<game::Client>> {
+        let Some(jar) = client::install(&pack.version)? else { return Ok(None) };
+        let (line, settings) = (Line::default(), client::file(&pack.folder));
+        let s = self.clone();
+        let bridge = bridge::open(&line, move |said| match said {
+            Said::Connected => s.send_accounts(),
+            Said::Switch(uuid) if s.0.ask.load(Ordering::Relaxed) => s.switch(id, &uuid),
+            Said::Switch(_) => {}
+            Said::Playing(uuid) => {
+                let name = lock(&s.0.accounts).list.iter().find(|a| a.uuid == uuid).map(|a| a.name.clone());
+                s.update(id, |g| {
+                    g.player = name.unwrap_or_default();
+                    g.uuid = uuid;
+                });
+            }
+            Said::Saved => s.settings_changed(id),
+        })?;
+        self.update(id, |g| {
+            g.line = line;
+            g.settings.clone_from(&settings);
+        });
+        Ok(Some(game::Client { jar, settings, bridge }))
+    }
+    /// Whether games may switch accounts by themselves. Every mod in a game could use that.
+    pub fn let_games_ask(&self, yes: bool) {
+        self.0.ask.store(yes, Ordering::Relaxed);
+        self.send_accounts();
+    }
+    fn send_accounts(&self) {
+        let list = if self.0.ask.load(Ordering::Relaxed) { self.accounts().list } else { Vec::new() };
+        let message = bridge::accounts(&list);
+        for g in self.games() {
+            g.line.send(&message);
+        }
+    }
+    /// Tells every game with the same settings file to read it again, except the one that wrote it.
+    pub fn settings_changed(&self, by: u64) {
+        let games = self.games();
+        let Some(file) = games.iter().find(|g| g.id == by).map(|g| g.settings.clone()) else { return };
+        for g in games.iter().filter(|g| g.id != by && g.settings == file) {
+            g.line.send(&json!({ "settings": true }));
+        }
+    }
+    /// The launcher itself changed a settings file.
+    pub fn settings_written(&self, file: &std::path::Path) {
+        for g in self.games().iter().filter(|g| g.settings == file) {
+            g.line.send(&json!({ "settings": true }));
+        }
+    }
+    /// Gives a running game another account. It leaves the server and joins it again by itself.
+    pub fn switch(&self, id: u64, uuid: &str) {
+        let Some(account) = lock(&self.0.accounts).list.iter().find(|a| a.uuid == uuid).cloned() else { return };
+        let s = self.clone();
+        std::thread::spawn(move || {
+            let result = account::fresh(&account);
+            let Some(line) = s.games().into_iter().find(|g| g.id == id).map(|g| g.line) else { return };
+            match result {
+                Ok(a) => {
+                    s.edit_accounts(|all| all.put(a.clone()));
+                    line.send(&bridge::session(&a));
+                }
+                Err(e) => {
+                    line.send(&json!({ "problem": e }));
+                }
+            }
+        });
     }
 
     /// Closes the game like its own X button. A second call ends it by force.

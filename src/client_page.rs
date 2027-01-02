@@ -1,0 +1,98 @@
+//! Loom's own mod in the launcher: which modules and features are on.
+use crate::{
+    app::App,
+    client::{self, Feature, Settings},
+    draw::Draw,
+    packs::PackFile,
+};
+use eframe::egui::Align2;
+
+impl App {
+    pub fn client_tab(&mut self, d: &Draw, pack: &PackFile, x: f32, w: f32) {
+        let ctx = d.painter.ctx();
+        let folder = self.folder().to_owned();
+        if !client::supports(&pack.version) {
+            d.text(x, 326.0, Align2::LEFT_CENTER, 20.0, &format!("Loom's client is not ready for Minecraft {}", pack.version), 0.66);
+            return;
+        }
+        if d.setting("Loom client", "Menu, search and everything below. Right Shift opens it in the game", x, 296.0, w, !pack.plain) {
+            self.change_pack(|p| p.plain = !p.plain);
+        }
+        if pack.plain {
+            return;
+        }
+        let own = client::has_own(&folder);
+        // A running game keeps the file it started with.
+        let running = self.session.games().iter().any(|g| g.pack.folder == folder);
+        let text = match (running, own) {
+            (true, _) => "Close the game to change this",
+            (_, true) => "Changes here stay in this pack",
+            _ => "All packs share these settings",
+        };
+        if d.setting("Only for this pack", text, x, 368.0, w, own)
+            && !running
+            && let Err(e) = client::set_own(&folder, !own)
+        {
+            self.inside.message = e;
+        }
+        d.line(x, 452.0, w);
+
+        let file = client::file(&folder);
+        let mut settings = match self.inside.client(&file) {
+            Ok(s) => s,
+            Err(e) => {
+                d.text(x, 490.0, Align2::LEFT_CENTER, 20.0, &e, 0.66);
+                // The old file stays next to it, for a look.
+                if d.chip("Start over", x + 130.0, 520.0).0 {
+                    let _ = std::fs::rename(&file, file.with_extension("broken"));
+                }
+                return;
+            }
+        };
+        let before = settings.clone();
+        let area = d.rect(x - 16.0, 462.0, w + 32.0, 474.0);
+        let l = d.clipped(area);
+        let half = (w - 48.0) / 2.0;
+        let mut y = 470.0 - self.inside.scroll;
+        for m in client::modules() {
+            let on = settings.on(&m.feature);
+            l.strong(x, y + 24.0, m.feature.name);
+            l.text(x, y + 50.0, Align2::LEFT_CENTER, 17.0, m.text, 0.66);
+            if l.toggle((m.feature.id, "module"), m.feature.name, x + w - 44.0, y + 24.0, on) {
+                settings.switch(&m.feature, !on);
+            }
+            y += 72.0;
+            let inner = l.faded(if on { 1.0 } else { 0.4 });
+            for (i, f) in m.features.iter().enumerate() {
+                let (fx, fy) = (x + (i % 2) as f32 * (half + 48.0), y + 52.0 * (i / 2) as f32);
+                feature(&inner, f, fx, fy, half, &mut settings);
+            }
+            y += 52.0 * m.features.len().div_ceil(2) as f32 + 24.0;
+        }
+        let height = y + self.inside.scroll - 470.0;
+        if d.ui.rect_contains_pointer(area) {
+            let wheel = ctx.input(|i| i.smooth_scroll_delta().y) / d.s;
+            self.inside.scroll = (self.inside.scroll - wheel).clamp(0.0, (height - 460.0).max(0.0));
+        }
+        if settings != before {
+            match settings.save(&file) {
+                Ok(()) => self.session.settings_written(&file),
+                Err(e) => self.inside.message = e,
+            }
+        }
+        let message = if self.inside.message.is_empty() { "Every detail is in the game: open the menu and type" } else { &self.inside.message };
+        d.short_text(x, 980.0, 20.0, message, w - 220.0, 0.66);
+        if d.primary("Play", d.rect(x + w - 200.0, 952.0, 200.0, 56.0), self.inside.working.is_none()) {
+            self.show_page(crate::app::Page::Home);
+            self.play();
+        }
+    }
+}
+
+fn feature(d: &Draw, f: &Feature, x: f32, y: f32, w: f32, settings: &mut Settings) {
+    let on = settings.on(f);
+    d.text(x, y + 26.0, Align2::LEFT_CENTER, 20.0, f.name, if on { 1.0 } else { 0.66 });
+    if d.toggle(f.id, f.name, x + w - 44.0, y + 14.0, on) {
+        settings.switch(f, !on);
+    }
+}

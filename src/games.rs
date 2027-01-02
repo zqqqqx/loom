@@ -27,6 +27,8 @@ pub struct Pack {
     pub island: usize,
     /// Gigabytes, 0 for automatic.
     pub memory: u32,
+    /// Without Loom's own mod.
+    pub plain: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -52,6 +54,10 @@ pub struct Game {
     /// Folder the game runs in, set once it is chosen.
     pub dir: Option<PathBuf>,
     pub pid: Option<u32>,
+    /// To Loom's mod in the game.
+    pub line: crate::bridge::Line,
+    /// Settings file the mod uses.
+    pub settings: PathBuf,
 }
 
 /// Shared with every instance of a pack.

@@ -2,6 +2,9 @@
 mod account;
 mod app;
 mod blocks;
+mod bridge;
+mod client;
+mod client_page;
 mod draw;
 mod export;
 mod game;
@@ -10,6 +13,7 @@ mod headless;
 mod import;
 mod islands;
 mod jar;
+mod library;
 mod logs;
 mod modrinth;
 mod net;

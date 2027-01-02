@@ -1,0 +1,57 @@
+[
+	{ "id": "life", "name": "Quality of Life", "text": "Sight and comfort", "groups": [
+		{ "name": "Sight", "options": [
+			{ "id": "zoom", "name": "Zoom", "words": "vergrößern fernglas spyglass optifine zoomify", "on": true, "options": [
+				{ "id": "zoom.key", "name": "Key for zoom", "type": "key", "words": "taste", "value": 6 },
+				{ "id": "zoom.level", "name": "Zoom level", "words": "stufe faktor", "min": 1.5, "max": 10, "step": 0.5, "value": 4 },
+				{ "id": "zoom.time", "name": "Zoom speed", "words": "dauer weich animation smooth", "min": 0, "max": 0.5, "step": 0.05, "value": 0.15, "unit": " s" },
+				{ "id": "zoom.wheel", "name": "Zoom with the mouse wheel", "words": "mausrad scrollen", "on": true },
+				{ "id": "zoom.slow", "name": "Slower mouse while zoomed", "words": "empfindlichkeit sensitivity maus", "on": true }
+			] },
+			{ "id": "bright", "name": "Fullbright", "words": "hell helligkeit gamma nachtsicht dunkel night vision", "options": [
+				{ "id": "bright.level", "name": "Brightness", "words": "helligkeit stärke", "min": 10, "max": 100, "step": 5, "value": 100, "unit": "%" }
+			] },
+			{ "id": "fire", "name": "Low fire", "words": "feuer niedrig brennen overlay", "options": [
+				{ "id": "fire.height", "name": "Fire height", "words": "feuer höhe", "min": 0, "max": 100, "step": 5, "value": 40, "unit": "%" }
+			] },
+			{ "id": "fog", "name": "No fog", "words": "nebel sicht kein", "options": [
+				{ "id": "fog.land", "name": "No fog in the distance", "words": "nebel gelände terrain", "on": true },
+				{ "id": "fog.water", "name": "No fog in water", "words": "nebel wasser", "on": true },
+				{ "id": "fog.lava", "name": "No fog in lava", "words": "nebel lava", "on": true },
+				{ "id": "fog.snow", "name": "No fog in powder snow", "words": "nebel pulverschnee", "on": true }
+			] }
+		] }
+	] },
+	{ "id": "pvp", "name": "PvP", "text": "Keys and status on the screen", "groups": [
+		{ "name": "Keys", "options": [
+			{ "id": "keys", "name": "Keystrokes", "words": "tasten wasd anzeige hud eingaben", "on": true, "options": [
+				{ "id": "keys.cps", "name": "Clicks per second", "words": "cps klicks", "on": true },
+				{ "id": "keys.space", "name": "Show the space key", "words": "leertaste springen", "on": true },
+				{ "id": "keys.size", "name": "Keystrokes size", "words": "größe", "min": 50, "max": 200, "step": 5, "value": 100, "unit": "%" },
+				{ "id": "keys.back", "name": "Keystrokes background", "words": "hintergrund deckkraft transparenz", "min": 0, "max": 100, "step": 5, "value": 55, "unit": "%" },
+				{ "id": "keys.color", "name": "Keystrokes color", "type": "color", "words": "farbe", "value": 4294967295 }
+			] }
+		] },
+		{ "name": "Status", "options": [
+			{ "id": "armor", "name": "Armor", "words": "rüstung haltbarkeit durability helm", "on": true, "options": [
+				{ "id": "armor.hand", "name": "Show the held item", "words": "hand werkzeug schwert", "on": true },
+				{ "id": "armor.show", "name": "Durability as", "type": "choice", "choices": ["Number", "Percent", "Bar only"], "words": "haltbarkeit zahl prozent" },
+				{ "id": "armor.warn", "name": "Armor warning below", "words": "warnung wenig kaputt", "min": 0, "max": 50, "step": 5, "value": 15, "unit": "%" },
+				{ "id": "armor.size", "name": "Armor size", "words": "größe", "min": 50, "max": 200, "step": 5, "value": 100, "unit": "%" }
+			] },
+			{ "id": "potions", "name": "Potions", "words": "tränke effekte effects zeit", "on": true, "options": [
+				{ "id": "potions.names", "name": "Show potion names", "words": "namen", "on": true },
+				{ "id": "potions.vanilla", "name": "Hide Minecraft's own icons", "words": "ausblenden symbole", "on": true },
+				{ "id": "potions.size", "name": "Potions size", "words": "größe", "min": 50, "max": 200, "step": 5, "value": 100, "unit": "%" }
+			] }
+		] }
+	] },
+	{ "id": "menu", "name": "Menu", "text": "This menu", "groups": [
+		{ "name": "Menu", "options": [
+			{ "id": "menu.key", "name": "Key for this menu", "type": "key", "words": "taste öffnen loom rechte umschalttaste", "value": 229 },
+			{ "id": "menu.dim", "name": "Darken the game behind", "words": "abdunkeln hintergrund", "min": 0, "max": 90, "step": 5, "value": 50, "unit": "%" },
+			{ "id": "menu.blur", "name": "Blur the game behind", "words": "unschärfe weichzeichnen hintergrund", "on": true },
+			{ "id": "menu.motion", "name": "Animations", "words": "animationen bewegung", "on": true }
+		] }
+	] }
+]
