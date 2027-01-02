@@ -1,0 +1,18 @@
+{
+	"providers": [
+		{
+			"type": "ttf",
+			"file": "loom:abril.ttf",
+			"size": 11,
+			"oversample": 8,
+			"shift": [
+				0,
+				0.5
+			]
+		},
+		{
+			"type": "reference",
+			"id": "minecraft:default"
+		}
+	]
+}

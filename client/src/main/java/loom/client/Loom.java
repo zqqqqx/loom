@@ -2,6 +2,7 @@ package loom.client;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import loom.client.lyrics.Lyrics;
 import loom.client.ui.MenuScreen;
 import loom.client.ui.PointsScreen;
 import net.fabricmc.api.ClientModInitializer;
@@ -24,6 +25,12 @@ public final class Loom implements ClientModInitializer {
 	public void onInitializeClient() {
 		Servers.start();
 		Bridge.start();
+		Options.get("lyrics.try").run = () -> {
+			var mc = Minecraft.getInstance();
+			if (mc.level == null) return;
+			mc.gui.setScreen(null);
+			Lyrics.tryOut();
+		};
 		Options.get("points.list").run = () -> Minecraft.getInstance().gui.setScreen(new PointsScreen(Minecraft.getInstance().gui.screen(), null));
 	}
 

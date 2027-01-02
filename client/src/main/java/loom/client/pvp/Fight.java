@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
@@ -17,7 +18,7 @@ public final class Fight {
 	private static final Map<Integer, Integer> POPS = new HashMap<>();
 	private static Object player;
 	private static int pops, combo;
-	private static long hitAt, reachAt;
+	private static long hitAt, reachAt, foughtAt;
 	private static double reach;
 
 	private Fight() { }
@@ -48,6 +49,7 @@ public final class Fight {
 
 	/** The player hit something. */
 	public static void attack(Player me, Entity target) {
+		if (target instanceof Player || target instanceof Enemy) foughtAt = System.nanoTime();
 		if (!REACH.active() || !(target instanceof LivingEntity)) return;
 		// Where the crosshair was, or the nearest point of the body if something else caused the hit.
 		var at = Minecraft.getInstance().hitResult instanceof EntityHitResult hit && hit.getEntity() == target ? hit.getLocation() : target.getBoundingBox().getCenter();
@@ -56,15 +58,20 @@ public final class Fight {
 	}
 	/** Somebody was hurt, by whom the game says. */
 	public static void hurt(int who, int by) {
+		var me = Minecraft.getInstance().player;
+		if (me != null && who == me.getId() && by >= 0 && by != who) foughtAt = System.nanoTime();
 		if (!COMBO.active()) return;
 		check();
-		var me = Minecraft.getInstance().player;
 		if (me == null) return;
 		if (who == me.getId()) combo = 0;
 		else if (by == me.getId()) {
 			combo = combo() + 1;
 			hitAt = System.nanoTime();
 		}
+	}
+	/** Hit a player or a monster, or was hit, a moment ago. */
+	public static boolean busy() {
+		return foughtAt != 0 && System.nanoTime() - foughtAt < 8_000_000_000L;
 	}
 	public static int combo() {
 		check();

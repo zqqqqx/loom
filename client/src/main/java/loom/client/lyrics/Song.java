@@ -63,6 +63,11 @@ public final class Song {
 		return length > 0 ? Math.min(now, length) : now;
 	}
 
+	/** How much of it is over, 0 to 1. */
+	float part(double at) {
+		return length > 0 ? (float) Math.clamp(at / length, 0, 1) : 0;
+	}
+
 	/** Words without their own time get one from how long they take to sing, at the pace of this song. */
 	static List<Line> lines(List<Double> starts, List<String> texts, List<double[]> known) {
 		int n = starts.size();

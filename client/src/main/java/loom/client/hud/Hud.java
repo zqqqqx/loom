@@ -29,7 +29,7 @@ public final class Hud {
 		new Value("clock", 0, 0, 320, 40, "18:42", "", () -> LocalTime.now().format(SECONDS.active() ? LONG : SHORT)),
 		new Value("clicks", 0.5f, 0.5f, 0, 170, "11 | 3", "", () -> Keys.clicks(0) + " | " + Keys.clicks(1)),
 		new Value("reach", 0.5f, 0.5f, 0, 70, "3.02 m", "", () -> Fight.reach() == 0 ? "" : String.format(Locale.ROOT, "%.2f m", Fight.reach())),
-		new Value("combo", 0.5f, 0.5f, 0, 120, "4 hits", "", () -> Fight.combo() < 2 ? "" : Fight.combo() + " hits"));
+		new Value("combo", 0.5f, 0.5f, 0, 120, "4 hits", "", () -> Fight.combo() < 2 ? "" : Fight.combo() + " hits"), new Words());
 
 	private static String ping() {
 		var mc = Minecraft.getInstance();
@@ -81,10 +81,9 @@ public final class Hud {
 		Lyrics.update();
 		if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;
 		long start = System.nanoTime();
-		Lyrics.flat(g);
 		UI.begin(g);
 		Points.draw(UI);
-		for (HudPart p : PARTS) if (p.option.active()) p.show(UI, false);
+		for (HudPart p : PARTS) if (p.active()) p.show(UI, false);
 		Shots.draw(UI);
 		UI.end();
 		cost += ((System.nanoTime() - start) - cost) * 0.02;

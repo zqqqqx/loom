@@ -99,8 +99,9 @@ final class Rows {
 						x += w + 8;
 					}
 				} else {
-					float w = ui.width(o.shown(), 3) + 36;
-					if (chip(o, o.shown(), right, mid, w, false)) o.turn(1);
+					String shown = o.shown();
+					float w = ui.width(shown, 3) + 36;
+					if (chip(o, shown, right, mid, w, false)) o.turn(1);
 				}
 			}
 			case MANY -> {
@@ -129,7 +130,8 @@ final class Rows {
 			}
 			case TEXT -> { }
 			case BUTTON -> {
-				if (chip(o, "Open", right, mid, ui.width("Open", 3) + 36, false)) o.run.run();
+				String text = o.hint.isEmpty() ? "Open" : o.hint;
+				if (chip(o, text, right, mid, ui.width(text, 3) + 36, false)) o.run.run();
 			}
 			case COLOR -> colors(o, right, mid);
 		}
@@ -232,13 +234,29 @@ final class Rows {
 		return switch (o.type) {
 			case COLOR -> mixing == o ? 136 : 0;
 			case TEXT, MACRO -> 62;
+			case CHOICE -> fonts(o) ? 120 : 0;
 			default -> 0;
 		};
 	}
 	void drawBelow(Option o, float x, float y, float w) {
 		if (below(o) == 0) return;
 		if (o.type == Option.Type.COLOR) mixer(o, x, y + 4, w);
+		else if (fonts(o)) fonts(o, x, y - 4, w);
 		else field(o, x, y - 4, w);
+	}
+	/** Fonts are chosen by what they look like. */
+	private static boolean fonts(Option o) {
+		return o.id.equals("lyrics.font");
+	}
+	private void fonts(Option o, float x, float y, float w) {
+		int row = (o.choices.size() + 1) / 2;
+		float gap = 10, wide = (w - gap * (row - 1)) / row;
+		for (int i = 0; i < o.choices.size(); i++) {
+			float tx = x + i % row * (wide + gap), ty = y + i / row * 58, lit = ui.move("font" + i, o.get() == i ? 1 : 0, 0.1f);
+			ui.box(tx, ty, wide, 48, Ui.alpha(Ui.WHITE, 0.1f + (ui.over(tx, ty, wide, 48) ? 0.08f : 0) * (1 - lit) + 0.9f * lit));
+			ui.line(loom.client.lyrics.Lyrics.inFont(o.choices.get(i), i), tx + 16, ty + 24, 3, lit > 0.5f ? Ui.DARK : Ui.WHITE);
+			if (ui.hit(tx, ty, wide, 48)) o.set(i);
+		}
 	}
 
 	/** Everything that unfolds below a feature: its picture, the ready-made looks and its settings. Returns the height. */
@@ -250,32 +268,33 @@ final class Rows {
 		}
 		Option.Style now = o.style();
 		if (!o.styles.isEmpty()) {
-			int n = o.styles.size() + 1;
+			// Many looks take a second row, or nobody could see what they are.
+			int all = o.styles.size() + 1, n = all <= 6 ? all : 5;
 			float tile = Math.min(184, (w - (n - 1) * 16) / n), h = tile * 0.62f, gap = Math.min(22, (w - n * tile) / (n - 1));
-			for (int i = 0; i < n; i++) {
-				float tx = x + i * (tile + gap);
-				Option.Style s = i < n - 1 ? o.styles.get(i) : null;
+			for (int i = 0; i < all; i++) {
+				float tx = x + i % n * (tile + gap), down = i / n * (h + 44), ty = y + down;
+				Option.Style s = i < all - 1 ? o.styles.get(i) : null;
 				boolean on = s == null ? now == null : s == now;
-				if (s != null) Options.as(s.values(), () -> Preview.draw(ui, o, o.id + s.name(), tx, top(o, top, picture), tile, h, true));
+				if (s != null) Options.as(s.values(), () -> Preview.draw(ui, o, o.id + s.name(), tx, top(o, top, picture) + down, tile, h, true));
 				else {
-					ui.fill(tx, y, tile, h, Ui.alpha(Ui.WHITE, 0.06f));
-					ui.sliders(tx + tile / 2 - 10, y + h / 2 - 11, Ui.WHITE);
+					ui.fill(tx, ty, tile, h, Ui.alpha(Ui.WHITE, 0.06f));
+					ui.sliders(tx + tile / 2 - 10, ty + h / 2 - 11, Ui.WHITE);
 				}
-				float over = ui.move("tile" + o.id + i, on ? 1 : ui.over(tx, y, tile, h + 30) ? 0.45f : 0, 0.1f);
+				float over = ui.move("tile" + o.id + i, on ? 1 : ui.over(tx, ty, tile, h + 30) ? 0.45f : 0, 0.1f);
 				if (over > 0) {
 					int c = Ui.alpha(Ui.WHITE, over);
-					ui.frame(tx - 4, y - 4, tile + 8, h + 8, c);
-					ui.frame(tx - 3, y - 3, tile + 6, h + 6, c);
+					ui.frame(tx - 4, ty - 4, tile + 8, h + 8, c);
+					ui.frame(tx - 3, ty - 3, tile + 6, h + 6, c);
 				}
-				ui.middle(s == null ? "My own" : s.name(), tx + tile / 2, y + h + 20, 2, on ? Ui.WHITE : Ui.GREY);
-				if (ui.hit(tx, y, tile, h + 30)) {
+				ui.middle(s == null ? "My own" : s.name(), tx + tile / 2, ty + h + 20, 2, on ? Ui.WHITE : Ui.GREY);
+				if (ui.hit(tx, ty, tile, h + 30)) {
 					if (s != null) {
 						s.use();
 						own = null;
 					} else own = own == o ? null : o;
 				}
 			}
-			y += h + 44;
+			y += (all + n - 1) / n * (h + 44);
 		}
 		// Switched off, the settings step back but the pictures still show what it would look like.
 		float alpha = ui.alpha;

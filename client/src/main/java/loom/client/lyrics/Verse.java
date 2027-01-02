@@ -15,10 +15,10 @@ import net.minecraft.util.FormattedCharSequence;
 /** One line of a song, split into rows, words and letters that are ready to draw. Measured in pixels of the font around its middle. */
 final class Verse {
 	static final float ROW = 13;
-	private static final String[] FONTS = { "", "poppins", "serif", "bangers", "pacifico" };
+	private static final String[] FONTS = { "", "poppins", "serif", "bangers", "pacifico", "italic", "abril", "kaushan", "lilita", "audiowide" };
 
-	/** What the letters look like. Another one means other letters. */
-	record Type(int font, boolean upper, int first, int second, float gap, float row) { }
+	/** What the letters look like. Another one means other letters. `hue` starts a rainbow, below zero there is none. */
+	record Type(int font, boolean upper, int first, int second, float gap, float row, float hue) { }
 	/** A letter or a whole word. `plain` has no color of its own, for the light and the edge around it. */
 	interface Piece {
 		FormattedCharSequence text();
@@ -68,7 +68,8 @@ final class Verse {
 				for (int c = 0; c < codes.length; c++) {
 					String s = Character.toString(codes[c]);
 					float lw = width(font, s, style);
-					int color = mix(type.first, type.second, (left + before + lw / 2 + w / 2) / Math.max(1, w));
+					float along = (left + before + lw / 2 + w / 2) / Math.max(1, w);
+					int color = type.hue >= 0 ? java.awt.Color.HSBtoRGB(type.hue - along * 0.7f, 0.5f, 1) : mix(type.first, type.second, along);
 					MutableComponent letter = Component.literal(s).withStyle(style.withColor(color & 0xFFFFFF));
 					whole.append(letter);
 					letters[c] = new Letter(letter.getVisualOrderText(), Component.literal(s).withStyle(style).getVisualOrderText(), before + lw / 2 - wide[i] / 2, lw, color);

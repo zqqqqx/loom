@@ -63,7 +63,7 @@ final class Preview {
 		ALL.put("shulker", Preview::shulker);
 		ALL.put("lock", Preview::lock);
 		ALL.put("points", Preview::points);
-		for (HudPart p : Hud.PARTS) ALL.put(p.option.id, (ui, slot, x, y, w, h, time, small) -> part(ui, p, slot, x, y, w, h));
+		for (HudPart p : Hud.PARTS) ALL.putIfAbsent(p.option.id, (ui, slot, x, y, w, h, time, small) -> part(ui, p, slot, x, y, w, h));
 	}
 
 	private Preview() { }
@@ -85,7 +85,7 @@ final class Preview {
 		meadow(ui, slot, x, y, w, h, List.of());
 		ui.fill(x, y, w, h, 0x38050608);
 		float wide = 1560, high = wide * h / w, k = w / wide;
-		for (HudPart p : Hud.PARTS) if (p.option.active()) {
+		for (HudPart p : Hud.PARTS) if (p.active()) {
 			float pw = p.width(true) * p.scale(), ph = p.height(true) * p.scale();
 			float[] at = p.place();
 			// The hotbar is not in the picture, so what stands beside it moves in.
@@ -314,11 +314,18 @@ final class Preview {
 		ui.gradient(x, y, w, h, NIGHT, DUSK);
 		Object look = Lyrics.look();
 		// The small ones stand still at a moment that shows their kind.
-		double at = small ? 1.75 : time;
-		ui.stage(new Stage(key("lyrics", look, at), new Vec3(0, 2.2, -5), new Vec3(0, 3.4, 6), 40).add(Props.meadow(NIGHT_LOW)).add((pose, nodes, camera) -> {
-			pose.translate(0, 4.2, 4);
+		double at = small ? 1.9 : time;
+		if (!small && Lyrics.flat()) {
+			Hud.PARTS.stream().filter(p -> p.option.id.equals("lyrics")).forEach(p -> part(ui, p, slot, x, y, w, h));
+			return;
+		}
+		// Small ones show nothing but the letters, scattered ones need more room.
+		float size = !small ? 0.13f : Options.get("lyrics.show").get() == 2 ? 0.06f : 0.09f;
+		var stage = new Stage(key("lyrics", look, at), new Vec3(0, 2.2, -5), new Vec3(0, 3.4, 6), 40);
+		if (!small) stage.add(Props.meadow(NIGHT_LOW));
+		ui.stage(stage.add((pose, nodes, camera) -> {
+			pose.translate(0, small ? 3.2 : 4.2, 4);
 			pose.rotate(new org.joml.Quaternionf().rotationY((float) Math.PI));
-			float size = small ? 0.08f : 0.13f;
 			pose.scale(size, -size, size);
 			Lyrics.example(pose, nodes, at, look);
 		}), slot, x, y, w, h);

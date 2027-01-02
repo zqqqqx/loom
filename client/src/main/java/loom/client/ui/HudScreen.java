@@ -61,7 +61,7 @@ public final class HudScreen extends Game.LoomScreen {
 		Options.PLACES.clear();
 		Options.PLACES.putAll(s.places);
 		Options.placed();
-		if (chosen != null && !chosen.option.active()) chosen = null;
+		if (chosen != null && !chosen.active()) chosen = null;
 	}
 
 	@Override
@@ -108,7 +108,7 @@ public final class HudScreen extends Game.LoomScreen {
 	private void parts() {
 		HudPart under = null;
 		for (HudPart p : Hud.PARTS) {
-			if (!p.option.active()) continue;
+			if (!p.active()) continue;
 			float s = p.scale(), w = p.wide() * s, h = p.high() * s;
 			// Parts glide to where they belong, also when they snap or come back.
 			float x = ui.move("x" + p.option.id, p.x(ui, true), held == p ? 0.05f : 0.14f), y = ui.move("y" + p.option.id, p.y(ui, true), held == p ? 0.05f : 0.14f);
@@ -203,7 +203,7 @@ public final class HudScreen extends Game.LoomScreen {
 			for (float[] t : tx) lx = snap(bx, x, t, lx);
 			for (float[] t : ty) ly = snap(by, y, t, ly);
 			for (HudPart o : Hud.PARTS) {
-				if (o == p || !o.option.active()) continue;
+				if (o == p || !o.active()) continue;
 				float ox = o.x(ui, true), oy = o.y(ui, true), ow = o.wide() * o.scale(), oh = o.high() * o.scale();
 				lx = snap(bx, x, new float[] { ox, ox }, lx);
 				lx = snap(bx, x, new float[] { ox + ow - w, ox + ow }, lx);
@@ -272,7 +272,7 @@ public final class HudScreen extends Game.LoomScreen {
 		for (int i = 0; i < shown.size(); i++) {
 			HudPart p = shown.get(i);
 			float tx = x + 40 + i % 4 * (cell + gap), ty = from + i / 4 * (tall + 56);
-			boolean has = p.option.active();
+			boolean has = p.active();
 			float alpha = ui.alpha;
 			if (has) ui.alpha *= 0.45f;
 			Preview.draw(ui, p.option, "add" + p.option.id, tx, ty, cell, tall, true);
@@ -302,15 +302,13 @@ public final class HudScreen extends Game.LoomScreen {
 		adding = false;
 		chosen = p;
 		scroll = 0;
-		if (p.option.active()) return;
+		if (p.active()) return;
 		remember();
-		p.option.set(1);
-		Options.Module hud = Options.MODULES.stream().filter(m -> m.option().id.equals("hud")).findFirst().orElseThrow();
-		if (hud.option().get() == 0) hud.option().set(1);
+		p.add();
 		// On its usual place if nothing stands there, else in the middle of the screen.
 		float x = p.x(ui, true), y = p.y(ui, true), w = p.wide() * p.scale(), h = p.high() * p.scale();
 		for (HudPart o : Hud.PARTS) {
-			if (o == p || !o.option.active()) continue;
+			if (o == p || !o.active()) continue;
 			float ox = o.x(ui, true), oy = o.y(ui, true);
 			if (x < ox + o.wide() * o.scale() + PAD && ox < x + w + PAD && y < oy + o.high() * o.scale() + PAD && oy < y + h + PAD) {
 				p.moveTo(ui, (ui.w - w) / 2, ui.h * 0.35f - h / 2);

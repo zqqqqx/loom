@@ -56,7 +56,7 @@ public class Option {
 		this.type = type;
 	}
 
-	Option module() {
+	public Option module() {
 		return parent == null ? this : parent.module();
 	}
 	boolean has(double v) {

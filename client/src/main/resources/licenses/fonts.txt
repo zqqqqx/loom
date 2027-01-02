@@ -1,9 +1,13 @@
 The fonts in assets/loom/font and where they come from:
 
-Poppins ExtraBold: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+Poppins ExtraBold and SemiBold Italic: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
 DM Serif Display Italic: Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'. Copyright 2019 Google LLC.
 Bangers Regular: Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
 Pacifico Regular: Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+Abril Fatface: Copyright (c) 2011, TypeTogether (www.type-together.com), with Reserved Font Names "Abril" and "Abril Fatface"
+Kaushan Script: Copyright (c) 2011, Pablo Impallari, and Copyright (c) 2011, Igino Marini, with Reserved Font Name Kaushan Script.
+Lilita One: Copyright (c) 2011 Juan Montoreano, with Reserved Font Name Lilita
+Audiowide: Copyright (c) 2012, Brian J. Bonislawsky DBA Astigmatic (AOETI), with Reserved Font Names "Audiowide"
 
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.

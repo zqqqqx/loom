@@ -25,7 +25,7 @@ Loom brings one small mod for Minecraft 26.3 and 26.4.1. Right Shift opens its m
 
 Small live pictures show what a setting does before you use it. Most looks come as ready-made styles, and "My own" opens every detail. Whole setups (Clean, Minimal, PvP, Survival or your own) change everything at once.
 
-- **Visuals:** zoom, five kinds of motion blur, fullbright, low fire and shield, clear view, block outline, loot beams for rare things and your own list, lyrics of what you hear in Spotify in the sky, in front of you or on the screen, waving capes, time of day, clear weather
+- **Visuals:** zoom, five kinds of motion blur, fullbright, low fire and shield, clear view, block outline, loot beams for rare things and your own list, lyrics of what you hear in Spotify in the sky, in the world, in front of you or on the screen, waving capes, time of day, clear weather
 - **HUD:** keystrokes, armor, potions, totems, scoreboard, FPS, ping, position, day, clock, clicks, reach, combo. Drag, resize, add and remove them on the screen
 - **PvP:** crosshair, hitboxes that change their color in reach, hit color, shields of others shown as they really are, freelook, tiers
 - **Chat:** mentions, highlights, filters, tabs, search, timestamps, long history, text shortcuts

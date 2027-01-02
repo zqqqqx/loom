@@ -16,9 +16,19 @@ public abstract class HudPart {
 	protected HudPart(String id, float ax, float ay, float dx, float dy) {
 		option = Options.get(id);
 		size = Options.get(id + ".size");
-		color = Options.get(id + ".color");
+		color = Options.ALL.get(id + ".color");
 		back = Options.ALL.get(id + ".back");
 		usual = new float[] { ax, ay, dx, dy };
+	}
+
+	/** Whether it has a place on the screen right now. */
+	public boolean active() {
+		return option.active();
+	}
+	/** The player wants it on the screen. */
+	public void add() {
+		option.set(1);
+		option.module().set(1);
 	}
 
 	/** Size at 100 %. `sample` asks for an example, for moving it while there is nothing to show. */
@@ -31,7 +41,7 @@ public abstract class HudPart {
 		return sample && (Minecraft.getInstance().player == null || width(false) == 0);
 	}
 	protected final int color() {
-		return color.color(Hud.color());
+		return color == null ? Hud.color() : color.color(Hud.color());
 	}
 	/** How dark the box behind it is. */
 	protected final float back() {

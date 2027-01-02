@@ -22,6 +22,40 @@ interface Ink {
 	void light(float x, float y, float width, float height, int color, int layer);
 	void picture(Identifier name, float x, float y, float size, int color);
 	void bar(float x, float y, float width, float height, int color);
+	/** Words have to be drawn letter by letter then. */
+	default boolean bends() {
+		return false;
+	}
+	/** With `bend` the lines lie on an arc, 1 is a strong one. */
+	static Ink bent(Ink ink, float bend) {
+		return bend == 0 ? ink : new Bent(ink, bend * 0.003f);
+	}
+
+	record Bent(Ink ink, float k) implements Ink {
+		private float low(float x) {
+			return k * x * x;
+		}
+		@Override
+		public boolean bends() {
+			return true;
+		}
+		@Override
+		public void text(FormattedCharSequence text, float width, float x, float y, float scale, float turn, int color, int layer) {
+			ink.text(text, width, x, y + low(x), scale, turn + (float) Math.atan(2 * k * x), color, layer);
+		}
+		@Override
+		public void light(float x, float y, float width, float height, int color, int layer) {
+			ink.light(x, y + low(x), width, height, color, layer);
+		}
+		@Override
+		public void picture(Identifier name, float x, float y, float size, int color) {
+			ink.picture(name, x, y, size, color);
+		}
+		@Override
+		public void bar(float x, float y, float width, float height, int color) {
+			ink.bar(x, y + low(x), width, height, color);
+		}
+	}
 
 	record Flat(GuiGraphicsExtractor g) implements Ink {
 		@Override
@@ -101,7 +135,11 @@ interface Ink {
 		}
 		@Override
 		public void bar(float x, float y, float width, float height, int color) {
-			nodes.order(3).submitTextBackground(pose, x, y, x + width, y + height, color, Font.DisplayMode.NORMAL, LIGHT);
+			pose.pushPose();
+			// In front of the letters it crosses, or both would flicker.
+			pose.translate(0, 0, 4 * DEEP);
+			nodes.order(4).submitTextBackground(pose, x, y, x + width, y + height, color, Font.DisplayMode.NORMAL, LIGHT);
+			pose.popPose();
 		}
 	}
 

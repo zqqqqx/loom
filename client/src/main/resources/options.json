@@ -420,15 +420,26 @@
 				"words": "songtext spotify musik text lied karaoke himmel lyrics",
 				"options": [
 					{
+						"id": "lyrics.try",
+						"name": "Try it",
+						"words": "testen ausprobieren probe vorschau",
+						"type": "button",
+						"hint": "Play",
+						"note": "Shows a few lines in the world, also without music",
+						"quick": true
+					},
+					{
 						"id": "lyrics.where",
 						"name": "Place",
 						"type": "choice",
 						"choices": [
 							"Sky",
-							"In front of you",
-							"Screen"
+							"In front",
+							"Screen",
+							"In the world",
+							"Bar"
 						],
-						"words": "ort himmel bildschirm",
+						"words": "ort himmel bildschirm welt leiste platz",
 						"quick": true
 					},
 					{
@@ -436,11 +447,13 @@
 						"name": "Words",
 						"type": "choice",
 						"choices": [
-							"One after another",
+							"Word by word",
 							"Karaoke",
-							"Only one"
+							"Scattered",
+							"Whole line",
+							"Rolling"
 						],
-						"words": "animation wort für wort",
+						"words": "animation wort für wort verstreut zeile rollend",
 						"value": 1,
 						"quick": true
 					},
@@ -453,18 +466,30 @@
 							"Poppins",
 							"Serif",
 							"Comic",
-							"Script"
+							"Script",
+							"Italic",
+							"Poster",
+							"Brush",
+							"Round",
+							"Future"
 						],
 						"words": "schrift",
 						"value": 1,
 						"quick": true
 					},
 					{
+						"id": "lyrics.fight",
+						"name": "In front of you while fighting",
+						"words": "kampf automatisch platz",
+						"on": true,
+						"quick": true
+					},
+					{
 						"id": "lyrics.size",
 						"name": "Lyrics size",
 						"words": "größe",
-						"min": 50,
-						"max": 200,
+						"min": 40,
+						"max": 250,
 						"step": 5,
 						"value": 100,
 						"unit": "%",
@@ -490,6 +515,28 @@
 						"step": 5,
 						"value": 0,
 						"unit": "%",
+						"quick": true
+					},
+					{
+						"id": "lyrics.hold",
+						"name": "Lines stay",
+						"words": "dauer stehen bleiben",
+						"min": 0.5,
+						"max": 8,
+						"step": 0.5,
+						"value": 3,
+						"unit": " s",
+						"quick": true
+					},
+					{
+						"id": "lyrics.old",
+						"name": "Old lines",
+						"words": "vorherige alte zeilen stapel",
+						"min": 0,
+						"max": 5,
+						"step": 1,
+						"value": 1,
+						"unit": "",
 						"quick": true
 					},
 					{
@@ -525,7 +572,8 @@
 						"id": "lyrics.follow",
 						"name": "Follow your view",
 						"words": "blick folgen mitbewegen",
-						"on": true
+						"on": true,
+						"note": "In front of you"
 					},
 					{
 						"id": "lyrics.move",
@@ -539,7 +587,8 @@
 							"Fly in"
 						],
 						"words": "animation buchstaben",
-						"value": 0
+						"value": 0,
+						"note": "Word by word and Scattered"
 					},
 					{
 						"id": "lyrics.speed",
@@ -558,14 +607,9 @@
 						"min": 0,
 						"max": 80,
 						"step": 5,
-						"value": 35,
-						"unit": "%"
-					},
-					{
-						"id": "lyrics.last",
-						"name": "Keep the last line",
-						"words": "vorherige zeile",
-						"on": true
+						"value": 70,
+						"unit": "%",
+						"note": "Karaoke"
 					},
 					{
 						"id": "lyrics.colors",
@@ -619,6 +663,16 @@
 						"on": true
 					},
 					{
+						"id": "lyrics.thick",
+						"name": "Edge strength",
+						"words": "rand stärke umrandung dicke",
+						"min": 5,
+						"max": 100,
+						"step": 5,
+						"value": 30,
+						"unit": "%"
+					},
+					{
 						"id": "lyrics.dark",
 						"name": "Edge color",
 						"type": "color",
@@ -659,6 +713,16 @@
 						"step": 5,
 						"value": 30,
 						"unit": "%"
+					},
+					{
+						"id": "lyrics.bend",
+						"name": "Bend",
+						"words": "biegung bogen gebogen",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 0,
+						"unit": "%"
 					}
 				],
 				"styles": [
@@ -672,8 +736,12 @@
 							"lyrics.second": 4294967295,
 							"lyrics.glow": 40,
 							"lyrics.upper": 0,
-							"lyrics.tilt": 30,
-							"lyrics.move": 0
+							"lyrics.tilt": 20,
+							"lyrics.move": 0,
+							"lyrics.bend": 0,
+							"lyrics.edge": 1,
+							"lyrics.thick": 30,
+							"lyrics.dark": 4278848532
 						}
 					},
 					{
@@ -686,14 +754,18 @@
 							"lyrics.second": 4294967295,
 							"lyrics.glow": 75,
 							"lyrics.upper": 0,
-							"lyrics.tilt": 60,
-							"lyrics.move": 1
+							"lyrics.tilt": 50,
+							"lyrics.move": 1,
+							"lyrics.bend": 30,
+							"lyrics.edge": 1,
+							"lyrics.thick": 30,
+							"lyrics.dark": 4278848532
 						}
 					},
 					{
 						"name": "Dreamy",
 						"values": {
-							"lyrics.show": 1,
+							"lyrics.show": 3,
 							"lyrics.font": 2,
 							"lyrics.colors": 0,
 							"lyrics.first": 4291272959,
@@ -701,7 +773,11 @@
 							"lyrics.glow": 90,
 							"lyrics.upper": 0,
 							"lyrics.tilt": 45,
-							"lyrics.move": 3
+							"lyrics.move": 3,
+							"lyrics.bend": 45,
+							"lyrics.edge": 1,
+							"lyrics.thick": 30,
+							"lyrics.dark": 4278848532
 						}
 					},
 					{
@@ -712,10 +788,14 @@
 							"lyrics.colors": 0,
 							"lyrics.first": 4294956153,
 							"lyrics.second": 4294928956,
-							"lyrics.glow": 30,
+							"lyrics.glow": 20,
 							"lyrics.upper": 1,
 							"lyrics.tilt": 100,
-							"lyrics.move": 1
+							"lyrics.move": 1,
+							"lyrics.bend": 0,
+							"lyrics.edge": 1,
+							"lyrics.thick": 100,
+							"lyrics.dark": 4279897608
 						}
 					},
 					{
@@ -724,12 +804,88 @@
 							"lyrics.show": 0,
 							"lyrics.font": 4,
 							"lyrics.colors": 0,
-							"lyrics.first": 4294957472,
-							"lyrics.second": 4294938536,
+							"lyrics.first": 4294957792,
+							"lyrics.second": 4294938792,
 							"lyrics.glow": 60,
 							"lyrics.upper": 0,
-							"lyrics.tilt": 45,
-							"lyrics.move": 4
+							"lyrics.tilt": 40,
+							"lyrics.move": 4,
+							"lyrics.bend": 50,
+							"lyrics.edge": 1,
+							"lyrics.thick": 30,
+							"lyrics.dark": 4278848532
+						}
+					},
+					{
+						"name": "Neon",
+						"values": {
+							"lyrics.show": 1,
+							"lyrics.font": 9,
+							"lyrics.colors": 0,
+							"lyrics.first": 4284281599,
+							"lyrics.second": 4294925526,
+							"lyrics.glow": 100,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 20,
+							"lyrics.move": 0,
+							"lyrics.bend": 0,
+							"lyrics.edge": 1,
+							"lyrics.thick": 30,
+							"lyrics.dark": 4278848532
+						}
+					},
+					{
+						"name": "Fire",
+						"values": {
+							"lyrics.show": 0,
+							"lyrics.font": 7,
+							"lyrics.colors": 0,
+							"lyrics.first": 4294955082,
+							"lyrics.second": 4294920750,
+							"lyrics.glow": 85,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 80,
+							"lyrics.move": 0,
+							"lyrics.bend": 35,
+							"lyrics.edge": 1,
+							"lyrics.thick": 60,
+							"lyrics.dark": 4281993732
+						}
+					},
+					{
+						"name": "Royal",
+						"values": {
+							"lyrics.show": 4,
+							"lyrics.font": 6,
+							"lyrics.colors": 0,
+							"lyrics.first": 4294961576,
+							"lyrics.second": 4292913212,
+							"lyrics.glow": 35,
+							"lyrics.upper": 0,
+							"lyrics.tilt": 0,
+							"lyrics.move": 3,
+							"lyrics.bend": 0,
+							"lyrics.edge": 1,
+							"lyrics.thick": 45,
+							"lyrics.dark": 4280555010
+						}
+					},
+					{
+						"name": "Rainbow",
+						"values": {
+							"lyrics.show": 2,
+							"lyrics.font": 8,
+							"lyrics.colors": 2,
+							"lyrics.first": 4294967295,
+							"lyrics.second": 4294967295,
+							"lyrics.glow": 60,
+							"lyrics.upper": 1,
+							"lyrics.tilt": 70,
+							"lyrics.move": 1,
+							"lyrics.bend": 0,
+							"lyrics.edge": 1,
+							"lyrics.thick": 60,
+							"lyrics.dark": 4278848532
 						}
 					}
 				]
