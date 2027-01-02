@@ -246,6 +246,47 @@ final class FightTest {
 		check(s.ask(mc -> mc.level.getRainLevel(1) == 0 && mc.level.isRaining()), "the rain is not seen, but the game still knows about it");
 		check(s.ask(mc -> Look.time(24000 * 3 + 5)) == 24000 * 3 + 15000, "the hour is set and the day stays");
 		s.real("look");
+		// The player's own things glow in their own color, also with "Only my items".
+		s.run(mc -> {
+			var dirt = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT);
+			var elytra = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA);
+			check(Look.loot(dirt) == 0 && Look.loot(elytra) == 0xFFFF9AD5, "only rare things glow at first");
+			mc.gui.setScreen(new loom.client.ui.ItemsScreen(null, Options.get("loot.list")));
+		});
+		s.test.waitTicks(10);
+		s.in.typeChars("minecraft:dirt");
+		s.test.waitTicks(5);
+		s.click(1920 / 2 - 13 * 38 + 38, 540 - 380 + 108 + 38);
+		s.test.waitTicks(5);
+		s.shot("items");
+		s.test.setScreen(() -> null);
+		s.run(mc -> {
+			var dirt = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT);
+			var elytra = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA);
+			check(Options.get("loot.list").parts().contains("minecraft:dirt") && Look.loot(dirt) == 0xFF8FE08A, "an item is found, added and glows: " + Options.get("loot.list").text());
+			Options.get("loot.from").set(3);
+			check(Look.loot(dirt) != 0 && Look.loot(elytra) == 0, "only the player's own items");
+			Options.get("loot.from").set(0);
+			Options.get("loot.look").set(1);
+			Options.get("loot.width").set(20);
+			Options.get("loot.height").set(5);
+		});
+		s.test.waitTicks(5);
+		s.real("look-light");
+		try {
+			var title = net.minecraft.client.Minecraft.class.getDeclaredMethod("createTitle");
+			title.setAccessible(true);
+			String name = s.ask(mc -> {
+				try {
+					return (String) title.invoke(mc);
+				} catch (ReflectiveOperationException e) {
+					throw new AssertionError(e);
+				}
+			});
+			check(name.startsWith("Minecraft") && name.endsWith(" (Loom)"), "the window says Loom: " + name);
+		} catch (NoSuchMethodException e) {
+			throw new AssertionError(e);
+		}
 		command("weather clear");
 		s.run(mc -> mc.gui.setScreen(new loom.client.ui.MenuScreen(null)));
 		s.test.waitTicks(5);

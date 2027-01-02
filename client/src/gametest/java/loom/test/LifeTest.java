@@ -132,6 +132,12 @@ final class LifeTest {
 		check(s.ask(mc -> mc.player.getInventory().getItem(1).getTooltipImage().isPresent()) != Options.get("shulker").note.contains("does this"), "a shulker box shows what is in it");
 		hover(36);
 		s.shot("food");
+		for (int look : new int[] { 2, 0 }) {
+			s.run(mc -> Options.get("food.look").set(look));
+			s.test.waitTicks(3);
+			s.shot("food-" + look);
+		}
+		s.run(mc -> Options.get("food.look").set(1));
 		s.in.pressKey(InputConstants.KEY_L);
 		s.test.waitTicks(2);
 		check(s.ask(mc -> Slots.locked(0)), "the key locks a slot");

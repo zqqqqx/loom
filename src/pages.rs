@@ -498,12 +498,13 @@ impl App {
 
     fn items_tab(&mut self, d: &Draw, ctx: &egui::Context, pack: &PackFile, kind: Kind, x: f32, w: f32) {
         let busy = self.inside.working.is_some();
-        if d.input("find", d.rect(x, 296.0, w - 140.0, 56.0), &mut self.inside.search, "Search Modrinth or this pack") {
+        if d.input("find", d.rect(x, 296.0, w - 308.0, 56.0), &mut self.inside.search, "Search Modrinth or this pack") {
             self.inside.typed = Some(Instant::now());
         }
         if d.secondary("file", "Add file", d.rect(x + w - 124.0, 296.0, 124.0, 56.0), !busy).clicked() {
             self.pick(ctx, "Mod, resource pack or shader", &["jar", "zip"]);
         }
+        self.folder_button(d, kind.folder(), x + w - 292.0, 296.0);
         let find = self.inside.search.trim().to_owned();
         if let Some(t) = self.inside.typed {
             let pause = Duration::from_millis(350);
@@ -561,9 +562,22 @@ impl App {
         }
         // What the player chose comes first, libraries last.
         rows.sort_by_key(|i| (!is_fast(&pack.items[*i]), pack.items[*i].library, pack.items[*i].title.to_lowercase()));
-        for i in rows {
-            self.item_row(&l, ctx, &pack.items[i], i, x, y, w, busy);
-            y += 72.0;
+        let (gap, high) = (12.0, 128.0);
+        let tile = (w + 16.0 - 2.0 * gap) / 3.0;
+        let (own, libraries): (Vec<usize>, Vec<usize>) = rows.into_iter().partition(|i| !pack.items[*i].library);
+        for (list, title) in [(own, ""), (libraries, "Used by other mods")] {
+            if list.is_empty() {
+                continue;
+            }
+            if !title.is_empty() {
+                l.text(x, y + 26.0, Align2::LEFT_CENTER, 20.0, title, 0.66);
+                y += 52.0;
+            }
+            for (n, i) in list.iter().enumerate() {
+                let at = (x - 8.0 + (n % 3) as f32 * (tile + gap), y + (n / 3) as f32 * (high + gap));
+                self.item_tile(&l, ctx, &pack.items[*i], *i, at, (tile, high), busy);
+            }
+            y += list.len().div_ceil(3) as f32 * (high + gap);
         }
         let waiting: Vec<usize> = if kind == Kind::Mod && find.is_empty() { (0..pack.waiting.len()).collect() } else { Vec::new() };
         if !waiting.is_empty() {
@@ -680,38 +694,41 @@ impl App {
         });
     }
 
+    /// Opens a folder of this pack in Windows.
+    pub fn folder_button(&self, d: &Draw, folder: &str, x: f32, y: f32) {
+        if d.secondary("folder", "Open folder", d.rect(x, y, 156.0, 56.0), true).clicked() {
+            let folder = game::pack_dir(self.folder()).join(folder);
+            let _ = std::fs::create_dir_all(&folder);
+            crate::app::open(folder);
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
-    fn item_row(&mut self, d: &Draw, ctx: &egui::Context, item: &Item, index: usize, x: f32, y: f32, w: f32, busy: bool) {
-        if !(290.0..940.0).contains(&y) {
+    fn item_tile(&mut self, d: &Draw, ctx: &egui::Context, item: &Item, index: usize, (x, y): (f32, f32), (w, h): (f32, f32), busy: bool) {
+        // Only what can be seen is drawn and loads its picture.
+        if y + h < 368.0 || y > 940.0 {
             return;
         }
-        let rect = d.rect(x - 16.0, y, w + 32.0, 72.0);
+        let rect = d.rect(x, y, w, h);
         let hover = d.ui.rect_contains_pointer(rect.intersect(d.painter.clip_rect()));
-        if hover {
-            d.fill(rect, 0.06);
-        }
-        let strength = if item.on { 1.0 } else { 0.5 };
-        let row = d.faded(strength);
-        self.icon(&row, &item.icon, &item.title, x, y + 12.0, 48.0);
-        let title = row.strong(x + 68.0, y + 26.0, &item.title);
-        if !item.on {
-            row.painter.hline(title.x_range(), title.center().y, egui::Stroke::new(1.5 * d.s, row.white(1.0)));
-        }
+        d.fill(rect, if hover { 0.1 } else { 0.05 });
+        let row = d.faded(if item.on { 1.0 } else { 0.5 });
+        self.icon(&row, &item.icon, &item.title, x + 14.0, y + 14.0, 48.0);
+        row.short_strong(x + 14.0, y + 82.0, &item.title, w - 28.0);
         let update = self.inside.updates.iter().find(|(i, _)| *i == index).map(|(_, n)| n.version.clone());
-        let text = match (item.on, update, item.library) {
-            (false, ..) => "Off. Not loaded, file is kept".to_owned(),
-            (_, Some(new), _) => format!("{}  ·  {new} is available", item.version),
-            (_, _, true) => format!("{}  ·  used by other mods", item.version),
+        let text = match (item.on, update) {
+            (false, _) => "Off. Not loaded, file is kept".to_owned(),
+            (_, Some(new)) => format!("{new} is available"),
             _ => item.version.clone(),
         };
-        row.short_text(x + 68.0, y + 52.0, 17.0, &text, w - 260.0, 0.66);
-        if hover && !busy && d.chip("Remove", x + w - 60.0, y + 16.0).0 {
+        row.short_text(x + 14.0, y + 107.0, 17.0, &text, w - 28.0, 0.66);
+        if hover && !busy && d.chip("Remove", x + w - 72.0, y + 14.0).0 {
             self.work("removed", ctx, move |f, p, _| {
                 let title = p.items[index].title.clone();
                 packs::remove(f, p, index).map(|()| Change { done: vec![title], kept: Vec::new() })
             });
         }
-        if d.toggle(("item", index), &item.title, x + w - 44.0, y + 24.0, item.on) && !busy {
+        if d.toggle(("item", index), &item.title, x + w - 58.0, y + 22.0, item.on) && !busy {
             let on = !item.on;
             self.work(if on { "also switched on" } else { "also switched off" }, ctx, move |f, p, _| packs::switch(f, p, index, on));
         }

@@ -1,5 +1,8 @@
 package loom.client.look;
 
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import loom.client.Option;
 import loom.client.Options;
 import loom.client.mixin.OverlayAccess;
@@ -7,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
@@ -14,6 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -25,11 +30,12 @@ public final class Look {
 	private static final Option BOX = Options.get("hitbox"), BOX_COLOR = Options.get("hitbox.color"), BOX_WIDTH = Options.get("hitbox.width"), BOX_NEAR = Options.get("hitbox.near"), BOX_REACH = Options.get("hitbox.reach"), BOX_SHAPE = Options.get("hitbox.shape"), BOX_FILL = Options.get("hitbox.fill");
 	private static final Option PLAYERS = Options.get("hitbox.on.players"), ANIMALS = Options.get("hitbox.on.animals"), MONSTERS = Options.get("hitbox.on.monsters"), THINGS = Options.get("hitbox.on.items");
 	private static final Option LINE = Options.get("outline"), LINE_COLOR = Options.get("outline.color"), LINE_WIDTH = Options.get("outline.width"), LINE_FILL = Options.get("outline.fill");
-	private static final Option LOOT = Options.get("loot"), LOOT_FROM = Options.get("loot.from");
-	public static final Option LOOT_HEIGHT = Options.get("loot.height");
+	private static final Option LOOT = Options.get("loot"), LOOT_FROM = Options.get("loot.from"), LOOT_LIST = Options.get("loot.list"), LOOT_MINE = Options.get("loot.mine");
 	private static final Option TIME = Options.get("time"), HOUR = Options.get("time.hour"), CLEAR = Options.get("clear");
-	/** Uncommon, rare and epic. */
-	public static final int[] BEAMS = { 0xFFFFD479, 0xFF7FE3E0, 0xFFFF9AD5 };
+	private static final Option[] BEAMS = { Options.get("loot.uncommon"), Options.get("loot.rare"), Options.get("loot.epic") };
+	/** What the player chose. Made again when the list changes, because this is asked for every item in every picture. */
+	private static List<String> names = List.of();
+	private static Set<Item> mine = Set.of();
 	private static final int USUAL = 0xB2FF0000;
 	private static int hit = USUAL;
 	/** Still used by the picture that is being drawn when the color changes. */
@@ -116,9 +122,16 @@ public final class Look {
 	/** The color of the light over an item on the ground, 0 for none. */
 	public static int loot(ItemStack stack) {
 		if (!LOOT.active()) return 0;
-		int rarity = stack.getRarity().ordinal();
-		if (rarity <= LOOT_FROM.get()) return 0;
-		return BEAMS[Math.min(rarity, 3) - 1];
+		if (names != LOOT_LIST.parts()) {
+			names = LOOT_LIST.parts();
+			mine = BuiltInRegistries.ITEM.stream().filter(i -> names.contains(BuiltInRegistries.ITEM.getKey(i).toString())).collect(Collectors.toSet());
+		}
+		if (mine.contains(stack.getItem())) return LOOT_MINE.color(0);
+		return loot(stack.getRarity().ordinal());
+	}
+	/** 1 is uncommon, 3 is epic. */
+	public static int loot(int rarity) {
+		return rarity <= LOOT_FROM.get() ? 0 : BEAMS[Math.min(rarity, 3) - 1].color(0);
 	}
 
 	public static long time(long ticks) {

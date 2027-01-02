@@ -134,7 +134,7 @@ impl Settings {
     }
     fn reset(&mut self, option: &Value, module: &str) {
         let id = option["id"].as_str().unwrap_or_default();
-        let kept = matches!(option["type"].as_str(), Some("key" | "text" | "macro" | "button" | "many"));
+        let kept = matches!(option["type"].as_str(), Some("key" | "text" | "items" | "macro" | "button" | "many"));
         if !kept && (!matches!(module, "chat" | "tools") || id == "points") && !id.starts_with("menu") {
             self.values.remove(id);
         }

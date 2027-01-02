@@ -7,7 +7,7 @@ import java.util.Map;
 
 /** One setting. Everything the menu, the search and the launcher know about it is in options.json. */
 public class Option {
-	public enum Type { TOGGLE, NUMBER, CHOICE, KEY, COLOR, TEXT, MACRO, BUTTON, MANY }
+	public enum Type { TOGGLE, NUMBER, CHOICE, KEY, COLOR, TEXT, MACRO, BUTTON, MANY, ITEMS }
 
 	/** A ready-made look: a name and the values of some settings. */
 	public record Style(String name, Map<Option, Double> values) {
@@ -32,7 +32,7 @@ public class Option {
 	/** The setting this one belongs to. It only counts while that one is on. */
 	Option parent;
 	private double value;
-	/** What the player typed, for TEXT and MACRO. A macro also has a key, that is its number. */
+	/** What the player typed, for TEXT and MACRO, or the names of ITEMS. A macro also has a key, that is its number. */
 	private String text = "";
 	private List<String> parts = List.of();
 	/** A grey example in an empty field. */

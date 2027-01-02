@@ -22,6 +22,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 /** Loom's menu: categories on the left, their features on the right, and a search over everything. */
 public final class MenuScreen extends Game.LoomScreen {
 	private static final float W = 1400, H = 860, TOP = 116, LEFT = 360, WIDE = W - LEFT - 56, ROOM = H - TOP - 36;
+	/** Between an open feature and the next one. */
+	private static final float GAP = 20;
 	private static final Option DIM = Options.get("menu.dim"), KEY = Options.get("menu.key"), BLUR = Options.get("menu.blur");
 	/** Stays the same when the menu is opened again. */
 	private static int module;
@@ -177,11 +179,13 @@ public final class MenuScreen extends Game.LoomScreen {
 		float line = area(x, y, ROOM), start = line;
 		for (Option o : m.options()) {
 			boolean is = open == o;
+			float part = ui.move("open" + o.id, is ? 1 : 0, 0.16f);
+			// An open feature and its settings lie on one card, so the next feature is clearly another one.
+			if (part > 0) ui.box(x - 20, line, WIDE + 40, 64 + (heights.getOrDefault(o, 300f) - GAP) * part, Ui.alpha(Ui.WHITE, 0.06f * part));
 			if (line < y + ROOM && line > y - 64) {
 				if (rows.row(o, x, line, WIDE, 64, null, false, Rows.opens(o), is) && Rows.opens(o)) show(is ? null : o);
 			}
 			line += 64;
-			float part = ui.move("open" + o.id, is ? 1 : 0, 0.16f);
 			if (part > 0) line += unfold(o, x, line, part);
 		}
 		leave(x, y, ROOM, line - start);
@@ -196,7 +200,7 @@ public final class MenuScreen extends Game.LoomScreen {
 		boolean was = ui.pressed;
 		if (part < 0.9f) ui.pressed = false;
 		ui.clip(x - 24, y, WIDE + 48, Math.max(1, full * part));
-		heights.put(o, 14 + rows.inside(o, x, y + 14 - 16 * (1 - part), WIDE, 216));
+		heights.put(o, 14 + rows.inside(o, x + 12, y + 14 - 16 * (1 - part), WIDE - 24, 216) + GAP);
 		if (bring == o) {
 			// As much of it as possible comes into the picture, but never less than its name.
 			float at = Options.MODULES.get(module).options().indexOf(o) * 64;

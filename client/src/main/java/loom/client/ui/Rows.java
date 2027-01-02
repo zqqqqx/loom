@@ -18,6 +18,7 @@ final class Rows {
 	/** Hue, saturation and brightness of the color being mixed. They stay while a color is black or grey. */
 	private final float[] hsv = new float[3];
 	private int square;
+	private static final int ICONS = 5;
 	private final Ui ui;
 
 	Rows(Ui ui) {
@@ -64,6 +65,7 @@ final class Rows {
 			case NUMBER -> 420;
 			case CHOICE -> chips(o) ? wide(o.choices) : 200;
 			case MANY -> wide(o.options.stream().map(c -> c.name).toList());
+			case ITEMS -> 150 + ICONS * 44;
 			case COLOR -> (COLORS.length + 1) * 42 + (o.zero.isEmpty() ? 0 : 42);
 			default -> 180;
 		};
@@ -113,6 +115,17 @@ final class Rows {
 				boolean asks = binding == o;
 				String text = asks ? "Press a key" : o.shown();
 				if (chip(o, text, right, mid, Math.max(44, ui.width(text, 3) + 28), asks)) binding = o;
+			}
+			case ITEMS -> {
+				var mc = net.minecraft.client.Minecraft.getInstance();
+				if (chip(o, "Choose", right, mid, 140, false)) mc.gui.setScreen(new ItemsScreen(mc.gui.screen(), o));
+				float x = right - 140;
+				for (var stack : ItemsScreen.first(o, ICONS)) {
+					x -= 44;
+					ui.gameBox(x, mid - 16, 32);
+					ui.g.fakeItem(stack, 0, 0);
+					ui.unbox();
+				}
 			}
 			case TEXT -> { }
 			case BUTTON -> {

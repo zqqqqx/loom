@@ -10,6 +10,8 @@ import loom.client.Option;
 import loom.client.Options;
 import loom.client.hud.Hud;
 import loom.client.hud.HudPart;
+import loom.client.items.Food;
+import loom.client.look.Beam;
 import loom.client.look.Look;
 import loom.client.look.Motion;
 import net.minecraft.client.Minecraft;
@@ -287,14 +289,22 @@ final class Preview {
 	}
 	private static void loot(Ui ui, Object slot, float x, float y, float w, float h, float time, boolean small) {
 		ui.gradient(x, y, w, h, DUSK, DUSK_LOW);
-		var s = new Stage(key("loot", Look.LOOT_HEIGHT.get(), Options.get("loot.from").get(), time), new Vec3(0, 2.1, -4.6), new Vec3(0, 1.5, 3), 38).add(Props.meadow(DUSK_LOW));
-		ItemStack[] things = { Props.stack(Items.EXPERIENCE_BOTTLE), Props.stack(Items.GOLDEN_APPLE), Props.stack(Items.ELYTRA) };
-		for (int i = 0; i < 3; i++) {
-			double at = (i - 1) * (small ? 1.1 : 1.9), deep = 1 + i % 2;
+		Beam beam = Beam.now();
+		int mine = Options.get("loot.mine").color(0), count = 3;
+		List<ItemStack> own = ItemsScreen.first(Options.get("loot.list"), 1);
+		// Something of the player's own stands there as soon as it can glow.
+		if (!own.isEmpty() || Options.get("loot.from").get() == 3) count = 4;
+		ItemStack[] things = { Props.stack(Items.EXPERIENCE_BOTTLE), Props.stack(Items.GOLDEN_APPLE), Props.stack(Items.ELYTRA), own.isEmpty() ? Props.stack(Items.DIAMOND) : own.getFirst() };
+		int[] colors = { Look.loot(1), Look.loot(2), Look.loot(3), mine };
+		var s = new Stage(key("loot", beam, List.of(colors[0], colors[1], colors[2], colors[3]), count, things[3].getItem(), time), new Vec3(0, 2.1, -4.6), new Vec3(0, 1.5, 3), 38).add(Props.meadow(DUSK_LOW));
+		for (int i = 0; i < count; i++) {
+			double at = (i - (count - 1) / 2.0) * (small ? 1.1 : 1.9), deep = 1 + i % 2;
+			int color = colors[i];
 			s.add(Props.thing(things[i], at, 0.2 + 0.06 * Math.sin(time * 2 + i), deep, time * 50 + i * 70, 1.5f));
-			// The same three colors as in the game: uncommon, rare and epic.
-			int color = i + 1 > Options.get("loot.from").get() ? Look.BEAMS[i] : 0;
-			if (color != 0) s.add(Props.boxes(List.of(new double[] { at - 0.035, 0.1, deep - 0.035, at + 0.035, 0.1 + Look.LOOT_HEIGHT.get(), deep + 0.035 }), color, color & 0xFFFFFF)).add(Props.boxes(List.of(new double[] { at - 0.11, 0.1, deep - 0.11, at + 0.11, 0.1 + Look.LOOT_HEIGHT.get(), deep + 0.11 }), Ui.alpha(color, 0.3f), color & 0xFFFFFF));
+			if (color != 0) s.add((pose, nodes, camera) -> {
+				pose.translate(at, 0.1, deep);
+				beam.submit(pose, nodes, time * 20, color);
+			});
 		}
 		ui.stage(s, slot, x, y, w, h);
 	}
@@ -370,15 +380,15 @@ final class Preview {
 
 	private static void food(Ui ui, Object slot, float x, float y, float w, float h, float time, boolean small) {
 		meadow(ui, slot, x, y, w, h, List.of());
-		float size = 45, left = x + w / 2 - 5 * 40, mid = y + h / 2;
-		Identifier full = Identifier.withDefaultNamespace("hud/food_full"), empty = Identifier.withDefaultNamespace("hud/food_empty");
-		float before = ui.alpha, pulse = 0.35f + 0.25f * (float) Math.sin(time * 3.3f);
+		// Minecraft's own pixels. The bar is 81 wide and has to fit in.
+		float pixel = Math.min(5, (w - 16) / 81);
+		ui.gameBox(x + (w - 81 * pixel) / 2, y + h / 2 - 3 * pixel, 16 * pixel);
 		for (int i = 0; i < 10; i++) {
-			ui.sprite(empty, left + i * 40, mid - 26, size);
-			if (i > 3) ui.sprite(full, left + i * 40, mid - 26, size);
-			else if (i > 0 && on("food.held")) ui.sprite(full, left + i * 40, mid - 26, size, pulse * before);
+			Game.sprite(ui.g, Identifier.withDefaultNamespace("hud/food_empty"), i * 8, 0, 9);
+			if (i > 3) Game.sprite(ui.g, Identifier.withDefaultNamespace("hud/food_full"), i * 8, 0, 9);
 		}
-		if (on("food.line")) ui.fill(left + 405 - 230, mid + 20, 230, 5, 0xFFFFD479);
+		Food.draw(ui.g, 0, 81, 10, 12, 7, 6, 7);
+		ui.unbox();
 	}
 	private static void shulker(Ui ui, Object slot, float x, float y, float w, float h, float time, boolean small) {
 		meadow(ui, slot, x, y, w, h, List.of());

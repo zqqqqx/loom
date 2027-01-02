@@ -1,10 +1,10 @@
 package loom.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import loom.client.look.Beam;
 import loom.client.look.Lit;
 import loom.client.look.Look;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -24,10 +24,6 @@ abstract class LootMixin {
 	private void loom$beam(ItemEntityRenderState state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera, CallbackInfo ci) {
 		int color = ((Lit) state).loom$light();
 		if (color == 0 || state.item.isEmpty()) return;
-		pose.pushPose();
-		// The beam is made for the corner of a block, an item lies in the middle.
-		pose.translate(-0.5f, 0, -0.5f);
-		BeaconRenderer.submitBeaconBeam(pose, nodes, BeaconRenderer.BEAM_LOCATION, 1, state.ageInTicks, 0, (int) Look.LOOT_HEIGHT.get(), color, 0.025f, 0.045f);
-		pose.popPose();
+		Beam.now().submit(pose, nodes, state.ageInTicks, color);
 	}
 }

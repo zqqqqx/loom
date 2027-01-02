@@ -284,7 +284,7 @@
 			{
 				"id": "loot",
 				"name": "Loot beams",
-				"words": "beute strahl licht seltene gegenstände items boden",
+				"words": "beute strahl licht seltene gegenstände items boden eigene gegenstände hinzufügen farbe",
 				"options": [
 					{
 						"id": "loot.from",
@@ -293,34 +293,123 @@
 						"choices": [
 							"Uncommon",
 							"Rare",
-							"Epic"
+							"Epic",
+							"Only my items"
 						],
 						"words": "ab seltenheit",
 						"value": 1,
 						"quick": true
 					},
 					{
+						"id": "loot.list",
+						"name": "My items",
+						"type": "items",
+						"words": "eigene gegenstände hinzufügen auswählen liste",
+						"quick": true
+					},
+					{
+						"id": "loot.look",
+						"name": "Beam look",
+						"type": "choice",
+						"choices": [
+							"Beacon",
+							"Light"
+						],
+						"words": "aussehen form"
+					},
+					{
 						"id": "loot.height",
 						"name": "Beam height",
 						"words": "höhe",
 						"min": 1,
-						"max": 8,
+						"max": 16,
 						"step": 1,
-						"value": 2,
-						"unit": ""
+						"value": 2
+					},
+					{
+						"id": "loot.width",
+						"name": "Beam width",
+						"words": "breite dicke",
+						"min": 2,
+						"max": 60,
+						"step": 1,
+						"value": 5,
+						"unit": "%"
+					},
+					{
+						"id": "loot.glow",
+						"name": "Beam glow",
+						"words": "leuchten schein",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 80,
+						"unit": "%"
+					},
+					{
+						"id": "loot.uncommon",
+						"name": "Uncommon color",
+						"type": "color",
+						"words": "farbe ungewöhnlich",
+						"value": 4294956153
+					},
+					{
+						"id": "loot.rare",
+						"name": "Rare color",
+						"type": "color",
+						"words": "farbe selten",
+						"value": 4286571488
+					},
+					{
+						"id": "loot.epic",
+						"name": "Epic color",
+						"type": "color",
+						"words": "farbe episch",
+						"value": 4294941397
+					},
+					{
+						"id": "loot.mine",
+						"name": "Color of my items",
+						"type": "color",
+						"words": "farbe eigene gegenstände",
+						"value": 4287619210
 					}
 				],
 				"styles": [
 					{
 						"name": "Short",
 						"values": {
-							"loot.height": 2
+							"loot.look": 0,
+							"loot.height": 2,
+							"loot.width": 5,
+							"loot.glow": 80
 						}
 					},
 					{
 						"name": "Tall",
 						"values": {
-							"loot.height": 6
+							"loot.look": 0,
+							"loot.height": 6,
+							"loot.width": 5,
+							"loot.glow": 80
+						}
+					},
+					{
+						"name": "Light",
+						"values": {
+							"loot.look": 1,
+							"loot.height": 4,
+							"loot.width": 10,
+							"loot.glow": 80
+						}
+					},
+					{
+						"name": "Beacon",
+						"values": {
+							"loot.look": 0,
+							"loot.height": 16,
+							"loot.width": 40,
+							"loot.glow": 25
 						}
 					}
 				]
@@ -1930,26 +2019,61 @@
 			{
 				"id": "food",
 				"name": "Food and saturation",
-				"words": "hunger sättigung essen appleskin",
+				"words": "hunger sättigung essen appleskin keulen hungerkeulen gold",
 				"on": true,
 				"options": [
 					{
 						"id": "food.line",
-						"name": "Saturation line",
+						"name": "Show saturation",
 						"words": "sättigung linie",
-						"on": true
+						"on": true,
+						"quick": true
+					},
+					{
+						"id": "food.look",
+						"name": "Saturation look",
+						"type": "choice",
+						"choices": [
+							"Line",
+							"Golden outline",
+							"Extra row"
+						],
+						"words": "sättigung aussehen keulen",
+						"value": 1
 					},
 					{
 						"id": "food.held",
 						"name": "Preview the held food",
 						"words": "vorschau hand",
-						"on": true
+						"on": true,
+						"quick": true
 					},
 					{
 						"id": "food.values",
 						"name": "Values in the tooltip",
 						"words": "werte nährwert",
-						"on": true
+						"on": true,
+						"quick": true
+					}
+				],
+				"styles": [
+					{
+						"name": "Golden outline",
+						"values": {
+							"food.look": 1
+						}
+					},
+					{
+						"name": "Extra row",
+						"values": {
+							"food.look": 2
+						}
+					},
+					{
+						"name": "Line",
+						"values": {
+							"food.look": 0
+						}
 					}
 				]
 			},

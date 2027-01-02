@@ -130,7 +130,7 @@ impl App {
     pub fn worlds_tab(&mut self, d: &Draw, x: f32, w: f32) {
         self.places(d.painter.ctx());
         let Some(places) = self.inside.places.take() else { return };
-        let area = d.rect(x - 16.0, 290.0, w + 32.0, 690.0);
+        let area = d.rect(x - 16.0, 290.0, w + 32.0, 646.0);
         let l = d.clipped(area);
         let top = 300.0;
         let mut y = top - self.inside.scroll;
@@ -163,7 +163,8 @@ impl App {
             }
             y += 24.0;
         }
-        self.wheel(d, area, y + self.inside.scroll - top, 670.0);
+        self.wheel(d, area, y + self.inside.scroll - top, 626.0);
+        self.folder_button(d, "saves", x + w - 156.0, 952.0);
         self.inside.places = Some(places);
         if go.is_some() {
             self.show_page(crate::app::Page::Home);
@@ -214,11 +215,7 @@ impl App {
         self.wheel(d, area, places.pictures.len().div_ceil(3) as f32 * (ch + gap), 630.0);
         self.inside.places = Some(places);
         d.short_text(x, 980.0, 20.0, &self.inside.message.clone(), w - 220.0, 0.66);
-        if d.secondary("folder", "Open folder", d.rect(x + w - 160.0, 952.0, 160.0, 56.0), true).clicked() {
-            let folder = dir.join("screenshots");
-            let _ = fs::create_dir_all(&folder);
-            crate::app::open(folder);
-        }
+        self.folder_button(d, "screenshots", x + w - 156.0, 952.0);
     }
 }
 
