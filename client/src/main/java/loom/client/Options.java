@@ -45,6 +45,10 @@ public final class Options {
 
 	private Options() { }
 
+	static Path folder() {
+		return FILE.toAbsolutePath().getParent();
+	}
+
 	public static Option get(String id) {
 		Option o = ALL.get(id);
 		if (o == null) throw new IllegalArgumentException("No such option: " + id);
@@ -72,6 +76,7 @@ public final class Options {
 			out.max = o.get("max").getAsDouble();
 			out.step = o.get("step").getAsDouble();
 		}
+		if (o.has("hint")) out.hint = o.get("hint").getAsString();
 		if (o.has("unit")) out.unit = o.get("unit").getAsString();
 		if (o.has("choices")) out.choices = o.getAsJsonArray("choices").asList().stream().map(JsonElement::getAsString).toList();
 		add(out, o.has("value") ? o.get("value").getAsDouble() : o.has("on") && o.get("on").getAsBoolean() ? 1 : 0, parent);
@@ -98,13 +103,20 @@ public final class Options {
 		if (!Files.exists(FILE)) return;
 		loading = true;
 		// Changes made here a moment ago win over the file.
-		ALL.values().stream().filter(o -> !CHANGED.contains(o)).forEach(o -> o.set(o.usual));
+		ALL.values().stream().filter(o -> !CHANGED.contains(o)).forEach(o -> {
+			o.set(o.usual);
+			o.text("");
+		});
 		if (!moved) PLACES.clear();
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(FILE)).getAsJsonObject();
 			if (root.has("values")) root.getAsJsonObject("values").entrySet().forEach(e -> {
 				Option o = ALL.get(e.getKey());
 				if (o != null && !CHANGED.contains(o)) o.set(e.getValue().getAsDouble());
+			});
+			if (root.has("texts")) root.getAsJsonObject("texts").entrySet().forEach(e -> {
+				Option o = ALL.get(e.getKey());
+				if (o != null && !CHANGED.contains(o)) o.text(e.getValue().getAsString());
 			});
 			if (root.has("places") && !moved) root.getAsJsonObject("places").entrySet().forEach(e -> {
 				var a = e.getValue().getAsJsonArray();
@@ -129,14 +141,16 @@ public final class Options {
 	public static void save() {
 		if (CHANGED.isEmpty() && !moved) return;
 		Map<String, Double> values = new HashMap<>();
+		Map<String, String> texts = new HashMap<>();
 		// Only what differs from the standard is stored.
 		CHANGED.forEach(o -> values.put(o.id, o.get() == o.usual ? null : o.get()));
+		CHANGED.forEach(o -> texts.put(o.id, o.text().isEmpty() ? null : o.text()));
 		JsonElement places = moved ? Loom.GSON.toJsonTree(PLACES) : null;
 		CHANGED.clear();
 		moved = false;
-		Thread.ofVirtual().start(() -> write(values, places));
+		Thread.ofVirtual().start(() -> write(values, texts, places));
 	}
-	private static synchronized void write(Map<String, Double> values, JsonElement places) {
+	private static synchronized void write(Map<String, Double> values, Map<String, String> texts, JsonElement places) {
 		try {
 			JsonObject root;
 			try {
@@ -150,6 +164,12 @@ public final class Options {
 				else all.addProperty(id, v);
 			});
 			root.add("values", all);
+			JsonObject written = root.has("texts") ? root.getAsJsonObject("texts") : new JsonObject();
+			texts.forEach((id, t) -> {
+				if (t == null) written.remove(id);
+				else written.addProperty(id, t);
+			});
+			root.add("texts", written);
 			if (places != null) root.add("places", places);
 			String text = Loom.GSON.toJson(root);
 			Path part = FILE.resolveSibling(FILE.getFileName() + ".part");

@@ -2,13 +2,19 @@ package loom.client;
 
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 import java.net.Proxy;
+import java.util.Optional;
+import java.util.function.BiConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.level.material.FogType;
 
 /** What is different in Minecraft 26.4.1. The same class exists once per game version. */
@@ -17,6 +23,9 @@ public final class Game {
 
 	public static void sprite(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int size) {
 		g.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, size, size);
+	}
+	public static void sprite(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int size, float alpha) {
+		g.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, size, size, alpha);
 	}
 
 	public static MinecraftServicesDiscoveryService services(Proxy proxy) {
@@ -31,6 +40,16 @@ public final class Game {
 		} catch (Exception e) {
 			Loom.LOG.warn("The friends connection stays open: {}", e.toString());
 		}
+	}
+	/** The parts of a text with their style, in order. */
+	public static void parts(Component text, BiConsumer<Style, String> each) {
+		text.visitUnbounded((style, s) -> {
+			each.accept(style, s);
+			return Optional.empty();
+		}, Style.EMPTY);
+	}
+	public static void sound(Holder<SoundEvent> sound, float pitch, float volume) {
+		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
 	}
 	public static FogType fluid(Camera camera) {
 		return camera.getFogType();

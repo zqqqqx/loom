@@ -140,21 +140,23 @@ public final class MenuScreen extends Game.LoomScreen {
 	}
 	/** The settings of one feature, unfolding. Returns their height. */
 	private float inner(Option o, float x, float y, float w, float part) {
-		float full = 64 * o.options.size() + 8 + o.options.stream().filter(c -> c.type == Option.Type.COLOR).count() * 52;
+		float full = 8;
+		for (Option c : o.options) full += 64 + Rows.below(c);
 		float alpha = ui.alpha;
 		ui.alpha *= part * (o.type != Option.Type.TOGGLE || o.get() != 0 ? 1 : 0.5f);
 		float line = y - 12 * (1 - part);
 		for (Option c : o.options) {
 			if (line - y < full * part) {
 				rows.row(c, x, line, w, 64, null, false, false, false);
-				if (c.type == Option.Type.COLOR) rows.colors(c, x, line + 66, w);
+				rows.drawBelow(c, x, line + 64, w);
 			}
-			line += c.type == Option.Type.COLOR ? 116 : 64;
+			line += 64 + Rows.below(c);
 		}
 		ui.alpha = alpha;
 		return full * part;
 	}
 	private void show(Option o) {
+		rows.typing = null;
 		open = o;
 	}
 	private float scroll(float height) {
@@ -217,7 +219,7 @@ public final class MenuScreen extends Game.LoomScreen {
 			if (line < from - 84 || line > from + height) continue;
 			if (rows.row(o, x, line, w, 84, text, i == chosen, false, false)) {
 				chosen = i;
-				if (o.type == Option.Type.COLOR) reveal(o);
+				if (Rows.below(o) > 0) reveal(o);
 				else if (o.type == Option.Type.TOGGLE) o.turn(1);
 			}
 		}
@@ -281,12 +283,12 @@ public final class MenuScreen extends Game.LoomScreen {
 
 	/** The menu key was pressed while the menu is open. It closes, except while it is being chosen. */
 	public void keyAgain() {
-		if (rows.binding == null && (search.isEmpty() || KEY.get() >= 224)) closing = true;
+		if (rows.binding == null && rows.typing == null && (search.isEmpty() || KEY.get() >= 224)) closing = true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (rows.bind(event.key())) return true;
+		if (rows.bind(event.key()) || rows.type(event)) return true;
 		Option now = chosen < found.size() ? found.get(chosen) : null;
 		switch (event.key()) {
 			case InputConstants.KEY_ESCAPE -> {
@@ -308,7 +310,7 @@ public final class MenuScreen extends Game.LoomScreen {
 			case InputConstants.KEY_RETURN -> {
 				if (now == null) return true;
 				if (now.type == Option.Type.KEY) rows.binding = now;
-				else if (now.type == Option.Type.COLOR) reveal(now);
+				else if (Rows.below(now) > 0) reveal(now);
 				else if (now.type != Option.Type.NUMBER) now.turn(1);
 			}
 			default -> {
@@ -327,6 +329,7 @@ public final class MenuScreen extends Game.LoomScreen {
 	public boolean charTyped(CharacterEvent event) {
 		// The letter that opened the menu also arrives as text.
 		if (System.nanoTime() - opened < 60_000_000) return false;
+		if (rows.type(event)) return true;
 		if (rows.binding != null || closing || !event.isAllowedChatCharacter() || search.isEmpty() && event.codepoint() == ' ') return false;
 		if (search.length() < 30) type(search + event.codepointAsString());
 		return true;

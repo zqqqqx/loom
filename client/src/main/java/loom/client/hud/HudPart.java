@@ -23,7 +23,7 @@ public abstract class HudPart {
 	protected abstract void draw(Ui ui, boolean sample);
 
 	public float scale() {
-		return size.number() / 100;
+		return size.number() / 100 * Hud.size();
 	}
 	public float[] place() {
 		return Options.PLACES.getOrDefault(option.id, usual);

@@ -134,7 +134,7 @@ public final class HudScreen extends Game.LoomScreen {
 
 	private float panelHeight() {
 		float h = 100;
-		for (Option o : chosen.option.options) h += o.type == Option.Type.COLOR ? 116 : 64;
+		for (Option o : chosen.option.options) h += 64 + Rows.below(o);
 		return h;
 	}
 	/** Beside the part, on the side with more room. */
@@ -150,18 +150,27 @@ public final class HudScreen extends Game.LoomScreen {
 		float line = y + 88;
 		for (Option o : chosen.option.options) {
 			rows.row(o, x + 36, line, 648, 64, null, false, false, false);
-			if (o.type == Option.Type.COLOR) rows.colors(o, x + 36, line + 66, 648);
-			line += o.type == Option.Type.COLOR ? 116 : 64;
+			rows.drawBelow(o, x + 36, line + 64, 648);
+			line += 64 + Rows.below(o);
 		}
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (rows.bind(event.key())) return true;
+		if (rows.bind(event.key()) || rows.type(event)) return true;
 		if (event.key() != InputConstants.KEY_ESCAPE) return false;
 		if (chosen != null) chosen = null;
 		else minecraft.gui.setScreen(before);
 		return true;
+	}
+	@Override
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+		return rows.type(event);
+	}
+	@Override
+	public void added() {
+		super.added();
+		minecraft.textInputManager().startTextInput(this);
 	}
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
@@ -176,6 +185,7 @@ public final class HudScreen extends Game.LoomScreen {
 	}
 	@Override
 	public void removed() {
+		minecraft.textInputManager().stopTextInput(this);
 		Options.save();
 		super.removed();
 	}

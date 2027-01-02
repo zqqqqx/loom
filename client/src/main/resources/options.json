@@ -1,57 +1,628 @@
 [
-	{ "id": "life", "name": "Quality of Life", "text": "Sight and comfort", "groups": [
-		{ "name": "Sight", "options": [
-			{ "id": "zoom", "name": "Zoom", "words": "vergrößern fernglas spyglass optifine zoomify", "on": true, "options": [
-				{ "id": "zoom.key", "name": "Key for zoom", "type": "key", "words": "taste", "value": 6 },
-				{ "id": "zoom.level", "name": "Zoom level", "words": "stufe faktor", "min": 1.5, "max": 10, "step": 0.5, "value": 4 },
-				{ "id": "zoom.time", "name": "Zoom speed", "words": "dauer weich animation smooth", "min": 0, "max": 0.5, "step": 0.05, "value": 0.15, "unit": " s" },
-				{ "id": "zoom.wheel", "name": "Zoom with the mouse wheel", "words": "mausrad scrollen", "on": true },
-				{ "id": "zoom.slow", "name": "Slower mouse while zoomed", "words": "empfindlichkeit sensitivity maus", "on": true }
-			] },
-			{ "id": "bright", "name": "Fullbright", "words": "hell helligkeit gamma nachtsicht dunkel night vision", "options": [
-				{ "id": "bright.level", "name": "Brightness", "words": "helligkeit stärke", "min": 10, "max": 100, "step": 5, "value": 100, "unit": "%" }
-			] },
-			{ "id": "fire", "name": "Low fire", "words": "feuer niedrig brennen overlay", "options": [
-				{ "id": "fire.height", "name": "Fire height", "words": "feuer höhe", "min": 0, "max": 100, "step": 5, "value": 40, "unit": "%" }
-			] },
-			{ "id": "fog", "name": "No fog", "words": "nebel sicht kein", "options": [
-				{ "id": "fog.land", "name": "No fog in the distance", "words": "nebel gelände terrain", "on": true },
-				{ "id": "fog.water", "name": "No fog in water", "words": "nebel wasser", "on": true },
-				{ "id": "fog.lava", "name": "No fog in lava", "words": "nebel lava", "on": true },
-				{ "id": "fog.snow", "name": "No fog in powder snow", "words": "nebel pulverschnee", "on": true }
-			] }
-		] }
-	] },
-	{ "id": "pvp", "name": "PvP", "text": "Keys and status on the screen", "groups": [
-		{ "name": "Keys", "options": [
-			{ "id": "keys", "name": "Keystrokes", "words": "tasten wasd anzeige hud eingaben", "on": true, "options": [
-				{ "id": "keys.cps", "name": "Clicks per second", "words": "cps klicks", "on": true },
-				{ "id": "keys.space", "name": "Show the space key", "words": "leertaste springen", "on": true },
-				{ "id": "keys.size", "name": "Keystrokes size", "words": "größe", "min": 50, "max": 200, "step": 5, "value": 100, "unit": "%" },
-				{ "id": "keys.back", "name": "Keystrokes background", "words": "hintergrund deckkraft transparenz", "min": 0, "max": 100, "step": 5, "value": 55, "unit": "%" },
-				{ "id": "keys.color", "name": "Keystrokes color", "type": "color", "words": "farbe", "value": 4294967295 }
-			] }
-		] },
-		{ "name": "Status", "options": [
-			{ "id": "armor", "name": "Armor", "words": "rüstung haltbarkeit durability helm", "on": true, "options": [
-				{ "id": "armor.hand", "name": "Show the held item", "words": "hand werkzeug schwert", "on": true },
-				{ "id": "armor.show", "name": "Durability as", "type": "choice", "choices": ["Number", "Percent", "Bar only"], "words": "haltbarkeit zahl prozent" },
-				{ "id": "armor.warn", "name": "Armor warning below", "words": "warnung wenig kaputt", "min": 0, "max": 50, "step": 5, "value": 15, "unit": "%" },
-				{ "id": "armor.size", "name": "Armor size", "words": "größe", "min": 50, "max": 200, "step": 5, "value": 100, "unit": "%" }
-			] },
-			{ "id": "potions", "name": "Potions", "words": "tränke effekte effects zeit", "on": true, "options": [
-				{ "id": "potions.names", "name": "Show potion names", "words": "namen", "on": true },
-				{ "id": "potions.vanilla", "name": "Hide Minecraft's own icons", "words": "ausblenden symbole", "on": true },
-				{ "id": "potions.size", "name": "Potions size", "words": "größe", "min": 50, "max": 200, "step": 5, "value": 100, "unit": "%" }
-			] }
-		] }
-	] },
-	{ "id": "menu", "name": "Menu", "text": "This menu", "groups": [
-		{ "name": "Menu", "options": [
-			{ "id": "menu.key", "name": "Key for this menu", "type": "key", "words": "taste öffnen loom rechte umschalttaste", "value": 229 },
-			{ "id": "menu.dim", "name": "Darken the game behind", "words": "abdunkeln hintergrund", "min": 0, "max": 90, "step": 5, "value": 50, "unit": "%" },
-			{ "id": "menu.blur", "name": "Blur the game behind", "words": "unschärfe weichzeichnen hintergrund", "on": true },
-			{ "id": "menu.motion", "name": "Animations", "words": "animationen bewegung", "on": true }
-		] }
-	] }
+	{
+		"id": "life",
+		"name": "Quality of Life",
+		"text": "Sight, items and comfort",
+		"groups": [
+			{
+				"name": "Sight",
+				"options": [
+					{
+						"id": "zoom",
+						"name": "Zoom",
+						"words": "vergrößern fernglas spyglass optifine zoomify",
+						"on": true,
+						"options": [
+							{
+								"id": "zoom.key",
+								"name": "Key for zoom",
+								"type": "key",
+								"words": "taste",
+								"value": 6
+							},
+							{
+								"id": "zoom.level",
+								"name": "Zoom level",
+								"words": "stufe faktor",
+								"min": 1.5,
+								"max": 10,
+								"step": 0.5,
+								"value": 4
+							},
+							{
+								"id": "zoom.time",
+								"name": "Zoom speed",
+								"words": "dauer weich animation smooth",
+								"min": 0,
+								"max": 0.5,
+								"step": 0.05,
+								"value": 0.15,
+								"unit": " s"
+							},
+							{
+								"id": "zoom.wheel",
+								"name": "Zoom with the mouse wheel",
+								"words": "mausrad scrollen",
+								"on": true
+							},
+							{
+								"id": "zoom.slow",
+								"name": "Slower mouse while zoomed",
+								"words": "empfindlichkeit sensitivity maus",
+								"on": true
+							}
+						]
+					},
+					{
+						"id": "bright",
+						"name": "Fullbright",
+						"words": "hell helligkeit gamma nachtsicht dunkel night vision",
+						"options": [
+							{
+								"id": "bright.level",
+								"name": "Brightness",
+								"words": "helligkeit stärke",
+								"min": 10,
+								"max": 100,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "fire",
+						"name": "Low fire",
+						"words": "feuer niedrig brennen overlay",
+						"options": [
+							{
+								"id": "fire.height",
+								"name": "Fire height",
+								"words": "feuer höhe",
+								"min": 0,
+								"max": 100,
+								"step": 5,
+								"value": 40,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "shield",
+						"name": "Low shield",
+						"words": "schild niedrig",
+						"options": [
+							{
+								"id": "shield.height",
+								"name": "Shield height",
+								"words": "schild höhe",
+								"min": 0,
+								"max": 100,
+								"step": 5,
+								"value": 60,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "fog",
+						"name": "Clear view",
+						"words": "nebel fog sicht kein kürbis pumpkin no fog",
+						"options": [
+							{
+								"id": "fog.land",
+								"name": "No fog in the distance",
+								"words": "nebel gelände terrain",
+								"on": true
+							},
+							{
+								"id": "fog.water",
+								"name": "No fog in water",
+								"words": "nebel wasser"
+							},
+							{
+								"id": "fog.lava",
+								"name": "No fog in lava",
+								"words": "nebel lava"
+							},
+							{
+								"id": "fog.snow",
+								"name": "No fog in powder snow",
+								"words": "nebel pulverschnee"
+							},
+							{
+								"id": "fog.pumpkin",
+								"name": "No pumpkin over the eyes",
+								"words": "kürbis overlay",
+								"on": true
+							}
+						]
+					},
+					{
+						"id": "tag",
+						"name": "My nametag",
+						"words": "eigener name namensschild außenansicht f5 third person"
+					}
+				]
+			},
+			{
+				"name": "Items",
+				"options": [
+					{
+						"id": "food",
+						"name": "Food and saturation",
+						"words": "hunger sättigung essen appleskin",
+						"on": true,
+						"options": [
+							{
+								"id": "food.line",
+								"name": "Saturation line",
+								"words": "sättigung linie",
+								"on": true
+							},
+							{
+								"id": "food.held",
+								"name": "Preview the held food",
+								"words": "vorschau hand",
+								"on": true
+							},
+							{
+								"id": "food.values",
+								"name": "Values in the tooltip",
+								"words": "werte nährwert",
+								"on": true
+							}
+						]
+					},
+					{
+						"id": "shulker",
+						"name": "Shulker preview",
+						"words": "shulkerbox inhalt vorschau tooltip ender chest",
+						"on": true,
+						"options": [
+							{
+								"id": "shulker.show",
+								"name": "Show",
+								"type": "choice",
+								"choices": [
+									"Always",
+									"With Shift"
+								],
+								"words": "umschalttaste anzeigen"
+							},
+							{
+								"id": "shulker.color",
+								"name": "Color of the box",
+								"words": "farbe",
+								"on": true
+							},
+							{
+								"id": "shulker.ender",
+								"name": "Ender chest too",
+								"words": "endertruhe",
+								"on": true
+							}
+						]
+					},
+					{
+						"id": "lock",
+						"name": "Locked slots",
+						"words": "sperren platz slot inventar schützen favoriten",
+						"options": [
+							{
+								"id": "lock.key",
+								"name": "Key to lock a slot",
+								"type": "key",
+								"words": "taste",
+								"value": 15
+							},
+							{
+								"id": "lock.drop",
+								"name": "No dropping",
+								"words": "wegwerfen fallen lassen",
+								"on": true
+							},
+							{
+								"id": "lock.move",
+								"name": "No moving",
+								"words": "verschieben"
+							}
+						]
+					},
+					{
+						"id": "drop",
+						"name": "Drop a whole stack",
+						"words": "stapel wegwerfen droppen",
+						"options": [
+							{
+								"id": "drop.key",
+								"name": "Key to drop a stack",
+								"type": "key",
+								"words": "taste",
+								"value": 0
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Screen",
+				"options": [
+					{
+						"id": "board",
+						"name": "Scoreboard",
+						"words": "seitenleiste sidebar punkte liste server",
+						"on": true,
+						"options": [
+							{
+								"id": "board.numbers",
+								"name": "Hide the red numbers",
+								"words": "zahlen ausblenden",
+								"on": true
+							},
+							{
+								"id": "board.off",
+								"name": "Hide the whole scoreboard",
+								"words": "ausblenden weg"
+							},
+							{
+								"id": "board.size",
+								"name": "Scoreboard size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "chat",
+		"name": "Chat",
+		"text": "Names, filters, tabs and search",
+		"groups": [
+			{
+				"name": "Messages",
+				"options": [
+					{
+						"id": "me",
+						"name": "My name",
+						"words": "eigener name ping erwähnung mention",
+						"on": true,
+						"options": [
+							{
+								"id": "me.at",
+								"name": "Show it as @Name",
+								"words": "at erwähnung",
+								"on": true
+							},
+							{
+								"id": "me.bold",
+								"name": "Bold",
+								"words": "fett",
+								"on": true
+							},
+							{
+								"id": "me.color",
+								"name": "Color",
+								"words": "farbe",
+								"type": "color",
+								"value": 4294967295
+							},
+							{
+								"id": "me.sound",
+								"name": "Sound",
+								"words": "ton pling benachrichtigung"
+							}
+						]
+					},
+					{
+						"id": "words",
+						"name": "Highlight words",
+						"words": "hervorheben wörter begriffe stichwort markieren",
+						"options": [
+							{
+								"id": "words.list",
+								"name": "Words",
+								"words": "wörter liste",
+								"type": "text",
+								"hint": "mace, trade, 1v1"
+							},
+							{
+								"id": "words.players",
+								"name": "Players",
+								"words": "spieler namen freunde",
+								"type": "text",
+								"hint": "Names, with commas between"
+							},
+							{
+								"id": "words.color",
+								"name": "Color",
+								"words": "farbe",
+								"type": "color",
+								"value": 4294956153
+							},
+							{
+								"id": "words.sound",
+								"name": "Sound",
+								"words": "ton"
+							}
+						]
+					},
+					{
+						"id": "hide",
+						"name": "Hide messages",
+						"words": "filter ausblenden blockieren stumm werbung spam",
+						"options": [
+							{
+								"id": "hide.list",
+								"name": "With these words",
+								"words": "wörter",
+								"type": "text",
+								"hint": "buy now, vote"
+							},
+							{
+								"id": "hide.players",
+								"name": "From these players",
+								"words": "spieler ignorieren mute",
+								"type": "text",
+								"hint": "Names, with commas between"
+							}
+						]
+					},
+					{
+						"id": "stack",
+						"name": "Stack repeated messages",
+						"words": "doppelte zusammenfassen spam",
+						"on": true
+					}
+				]
+			},
+			{
+				"name": "Reading",
+				"options": [
+					{
+						"id": "tabs",
+						"name": "Chat tabs",
+						"words": "reiter system spieler ausgeblendet",
+						"on": true
+					},
+					{
+						"id": "chatsearch",
+						"name": "Search and copy",
+						"words": "suche kopieren strg f rechtsklick clipboard",
+						"on": true
+					},
+					{
+						"id": "history",
+						"name": "Long history",
+						"words": "verlauf länger mehr nachrichten",
+						"on": true
+					},
+					{
+						"id": "times",
+						"name": "Timestamps",
+						"words": "uhrzeit zeit",
+						"options": [
+							{
+								"id": "times.seconds",
+								"name": "Seconds",
+								"words": "sekunden"
+							}
+						]
+					},
+					{
+						"id": "heads",
+						"name": "Player heads",
+						"words": "köpfe gesicht skin"
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "pvp",
+		"name": "PvP",
+		"text": "Keys and status on the screen",
+		"groups": [
+			{
+				"name": "Keys",
+				"options": [
+					{
+						"id": "keys",
+						"name": "Keystrokes",
+						"words": "tasten wasd anzeige hud eingaben",
+						"on": true,
+						"options": [
+							{
+								"id": "keys.cps",
+								"name": "Clicks per second",
+								"words": "cps klicks",
+								"on": true
+							},
+							{
+								"id": "keys.space",
+								"name": "Show the space key",
+								"words": "leertaste springen",
+								"on": true
+							},
+							{
+								"id": "keys.size",
+								"name": "Keystrokes size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Status",
+				"options": [
+					{
+						"id": "armor",
+						"name": "Armor",
+						"words": "rüstung haltbarkeit durability helm",
+						"on": true,
+						"options": [
+							{
+								"id": "armor.hand",
+								"name": "Show the held item",
+								"words": "hand werkzeug schwert",
+								"on": true
+							},
+							{
+								"id": "armor.show",
+								"name": "Durability as",
+								"type": "choice",
+								"choices": [
+									"Number",
+									"Percent",
+									"Bar only"
+								],
+								"words": "haltbarkeit zahl prozent"
+							},
+							{
+								"id": "armor.warn",
+								"name": "Armor warning below",
+								"words": "warnung wenig kaputt",
+								"min": 0,
+								"max": 50,
+								"step": 5,
+								"value": 15,
+								"unit": "%"
+							},
+							{
+								"id": "armor.size",
+								"name": "Armor size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					},
+					{
+						"id": "potions",
+						"name": "Potions",
+						"words": "tränke effekte effects zeit",
+						"on": true,
+						"options": [
+							{
+								"id": "potions.names",
+								"name": "Show potion names",
+								"words": "namen",
+								"on": true
+							},
+							{
+								"id": "potions.vanilla",
+								"name": "Hide Minecraft's own icons",
+								"words": "ausblenden symbole",
+								"on": true
+							},
+							{
+								"id": "potions.size",
+								"name": "Potions size",
+								"words": "größe",
+								"min": 50,
+								"max": 200,
+								"step": 5,
+								"value": 100,
+								"unit": "%"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		"id": "menu",
+		"name": "Menu",
+		"text": "This menu and the look of the HUD",
+		"groups": [
+			{
+				"name": "Menu",
+				"options": [
+					{
+						"id": "menu.key",
+						"name": "Key for this menu",
+						"type": "key",
+						"words": "taste öffnen loom rechte umschalttaste",
+						"value": 229
+					},
+					{
+						"id": "menu.dim",
+						"name": "Darken the game behind",
+						"words": "abdunkeln hintergrund",
+						"min": 0,
+						"max": 90,
+						"step": 5,
+						"value": 50,
+						"unit": "%"
+					},
+					{
+						"id": "menu.blur",
+						"name": "Blur the game behind",
+						"words": "unschärfe weichzeichnen hintergrund",
+						"on": true
+					},
+					{
+						"id": "menu.motion",
+						"name": "Animations",
+						"words": "animationen bewegung",
+						"on": true
+					}
+				]
+			},
+			{
+				"name": "HUD style",
+				"options": [
+					{
+						"id": "hud.size",
+						"name": "Size of all HUD parts",
+						"words": "größe skalierung",
+						"min": 50,
+						"max": 200,
+						"step": 5,
+						"value": 100,
+						"unit": "%"
+					},
+					{
+						"id": "hud.back",
+						"name": "HUD background",
+						"words": "hintergrund deckkraft transparenz",
+						"min": 0,
+						"max": 100,
+						"step": 5,
+						"value": 55,
+						"unit": "%"
+					},
+					{
+						"id": "hud.color",
+						"name": "HUD color",
+						"type": "color",
+						"words": "farbe text",
+						"value": 4294967295
+					},
+					{
+						"id": "hud.shadow",
+						"name": "Shadow behind HUD text",
+						"words": "schatten lesbar"
+					}
+				]
+			}
+		]
+	}
 ]

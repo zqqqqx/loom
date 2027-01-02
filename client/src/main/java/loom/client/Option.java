@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /** One setting. Everything the menu, the search and the launcher know about it is in options.json. */
 public class Option {
-	public enum Type { TOGGLE, NUMBER, CHOICE, KEY, COLOR }
+	public enum Type { TOGGLE, NUMBER, CHOICE, KEY, COLOR, TEXT, MACRO }
 
 	public final String id, name, where, words;
 	public final Type type;
@@ -17,6 +17,11 @@ public class Option {
 	/** The setting this one belongs to. It only counts while that one is on. */
 	Option parent;
 	private double value;
+	/** What the player typed, for TEXT and MACRO. A macro also has a key, that is its number. */
+	private String text = "";
+	private List<String> parts = List.of();
+	/** A grey example in an empty field. */
+	public String hint = "";
 	/** On, and so is everything above it. A plain field because features ask every frame. */
 	private boolean active;
 
@@ -50,6 +55,18 @@ public class Option {
 		refresh();
 		Options.changed(this);
 	}
+	public String text() {
+		return text;
+	}
+	/** The text at its commas, in lower case. Made once per change because the chat asks for every message. */
+	public List<String> parts() {
+		return parts;
+	}
+	public void text(String to) {
+		text = to;
+		parts = java.util.Arrays.stream(to.toLowerCase(Locale.ROOT).split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+		Options.changed(this);
+	}
 	void refresh() {
 		active = (type != Type.TOGGLE || value != 0) && (parent == null || parent.active);
 		options.forEach(Option::refresh);
@@ -75,7 +92,7 @@ public class Option {
 		return switch (type) {
 			case NUMBER -> (step >= 1 ? Long.toString(Math.round(get())) : String.format(Locale.ROOT, step < 0.1 ? "%.2f" : "%.1f", get())) + unit;
 			case CHOICE -> choices.get((int) get());
-			case KEY -> Keys.name((int) get());
+			case KEY, MACRO -> Keys.name((int) get());
 			default -> "";
 		};
 	}

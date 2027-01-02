@@ -56,7 +56,7 @@ final class Armor extends HudPart {
 				int left = s.getMaxDamage() - s.getDamageValue();
 				float part = (float) left / s.getMaxDamage();
 				boolean low = part * 100 < WARN.number();
-				int color = low ? 0xFFFF7A7A : Ui.WHITE;
+				int color = low ? 0xFFFF7A7A : Hud.color();
 				boolean bar = SHOW.get() == 2;
 				if (!bar) ui.text(text(i, SHOW.get() == 1 ? Math.round(part * 100) : left, SHOW.get() == 1), 62, y + 18, 3, color);
 				ui.fill(62, y + (bar ? 22 : 36), 72, 4, Ui.alpha(Ui.WHITE, 0.3f));

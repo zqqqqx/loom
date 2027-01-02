@@ -19,6 +19,15 @@ public final class ClientTest implements FabricClientGameTest {
 		test = context;
 		in = context.getInput();
 		in.resizeWindow(1920, 1080);
+		// While working on one thing: LOOM_ONLY=life
+		String part = System.getenv().getOrDefault("LOOM_ONLY", "");
+		if (!part.isEmpty()) {
+			try (var world = context.worldBuilder().create()) {
+				test.waitTicks(40);
+				more(part, world);
+			}
+			return;
+		}
 		try (var world = context.worldBuilder().create()) {
 			world.getServer().runCommand("item replace entity @a armor.head with netherite_helmet[damage=30]");
 			world.getServer().runCommand("item replace entity @a armor.chest with netherite_chestplate[damage=170]");
@@ -136,7 +145,18 @@ public final class ClientTest implements FabricClientGameTest {
 				System.out.printf("LOOM cost of %s: %.1f microseconds, %d fps%n", only.isEmpty() ? "everything" : only, test.computeOnClient(mc -> Hud.cost) / 1000, test.computeOnClient(mc -> mc.getFps()));
 			}
 		}
+		try (var world = context.worldBuilder().create()) {
+			test.waitTicks(40);
+			more("life", world);
+		}
 		accounts();
+	}
+
+	private void more(String which, net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext world) {
+		var steps = new Steps(test);
+		var life = new LifeTest(steps, world);
+		if (which.equals("life") || which.equals("chat")) life.chat();
+		if (which.equals("life") || which.equals("items")) life.items();
 	}
 
 	private static java.nio.file.Path config() {

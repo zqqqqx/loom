@@ -1,6 +1,8 @@
 package loom.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import loom.client.items.Slots;
+import net.minecraft.client.Minecraft;
 
 /** Keys and mouse buttons as one number: mouse buttons start at 1000. */
 public final class Keys {
@@ -21,6 +23,13 @@ public final class Keys {
 		if (code == MOUSE + InputConstants.MOUSE_BUTTON_LEFT) click(0);
 		if (code == MOUSE + InputConstants.MOUSE_BUTTON_RIGHT) click(1);
 		if (code == (int) MENU.get()) Loom.toggleMenu();
+		else if (Minecraft.getInstance().gui.screen() == null) Slots.press(code);
+	}
+	public static boolean down(int code) {
+		return code > 0 && code < DOWN.length && DOWN[code];
+	}
+	public static boolean control() {
+		return DOWN[InputConstants.KEY_LCONTROL] || DOWN[InputConstants.KEY_RCONTROL];
 	}
 	public static boolean zooming() {
 		return DOWN[(int) ZOOM.get()];

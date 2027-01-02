@@ -62,6 +62,9 @@ pub struct Settings {
     pub values: BTreeMap<String, f64>,
     /// Anchor x and y, then the distance from there.
     pub places: BTreeMap<String, [f32; 4]>,
+    /// What only the mod uses, kept as it is.
+    #[serde(flatten)]
+    rest: BTreeMap<String, Value>,
 }
 fn shared() -> PathBuf {
     game::root().join("client.json")

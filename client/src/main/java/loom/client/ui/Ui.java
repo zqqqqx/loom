@@ -8,6 +8,7 @@ import loom.client.Options;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -21,6 +22,8 @@ public final class Ui {
 
 	public GuiGraphicsExtractor g;
 	public float w, h, mx, my, alpha = 1;
+	/** Minecraft's shadow behind the letters. */
+	public boolean shadow;
 	/** Size of everything, for parts the player made bigger. */
 	private float zoom = 1;
 	private float k, unit, seconds;
@@ -110,8 +113,20 @@ public final class Ui {
 		g.pose().pushMatrix();
 		g.pose().translate(px(x), Math.round(y * k - 3.5f * s));
 		g.pose().scale(s);
-		g.text(font, text, 0, 0, c, false);
+		g.text(font, text, 0, 0, c, shadow);
 		g.pose().popMatrix();
+	}
+	/** A text that brings its own colors. */
+	public void line(Component text, float x, float y, float size, int color) {
+		float s = scale(size);
+		g.pose().pushMatrix();
+		g.pose().translate(px(x), Math.round(y * k - 3.5f * s));
+		g.pose().scale(s);
+		g.text(font, text, 0, 0, tone(color), shadow);
+		g.pose().popMatrix();
+	}
+	public float width(Component text, float size) {
+		return font.width(text) * scale(size) / k;
 	}
 	public float width(String text, float size) {
 		return font.width(text) * scale(size) / k;

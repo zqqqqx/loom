@@ -9,7 +9,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
 final class Keystrokes extends HudPart {
-	private static final Option CPS = Options.get("keys.cps"), SPACE = Options.get("keys.space"), BACK = Options.get("keys.back"), COLOR = Options.get("keys.color");
+	private static final Option CPS = Options.get("keys.cps"), SPACE = Options.get("keys.space");
 	private static final float KEY = 60, GAP = 6, WIDE = 3 * KEY + 2 * GAP;
 	private final String[] numbers = new String[33], letters = new String[4];
 	/** The keys those letters belong to. */
@@ -43,11 +43,8 @@ final class Keystrokes extends HudPart {
 		}
 		if (SPACE.active()) {
 			float lit = cap(ui, "space", "", 0, y, WIDE, 30, o.keyJump.isDown());
-			ui.fill(WIDE / 2 - 24, y + 13, 48, 4, lit > 0.5f ? Ui.DARK : color());
+			ui.fill(WIDE / 2 - 24, y + 13, 48, 4, lit > 0.5f ? Ui.DARK : Hud.color());
 		}
-	}
-	private static int color() {
-		return (int) (long) COLOR.get();
 	}
 	private void key(Ui ui, int i, KeyMapping key, float x, float y, boolean sample) {
 		cap(ui, key.getName(), letter(i, key), x, y, KEY, KEY, sample || key.isDown());
@@ -63,9 +60,9 @@ final class Keystrokes extends HudPart {
 	}
 	private float cap(Ui ui, String id, String text, float x, float y, float w, float h, boolean down) {
 		float lit = ui.move(id, down ? 1 : 0, down ? 0.03f : 0.14f);
-		ui.box(x, y, w, h, Ui.alpha(0xFF090A0C, BACK.number() / 100 * (1 - lit)));
-		if (lit > 0) ui.box(x, y, w, h, Ui.alpha(color(), lit));
-		ui.middle(text, x + w / 2, y + h / 2, 3, lit > 0.5f ? Ui.DARK : color());
+		ui.box(x, y, w, h, Ui.alpha(0xFF090A0C, Hud.back() * (1 - lit)));
+		if (lit > 0) ui.box(x, y, w, h, Ui.alpha(Hud.color(), lit));
+		ui.middle(text, x + w / 2, y + h / 2, 3, lit > 0.5f ? Ui.DARK : Hud.color());
 		return lit;
 	}
 }

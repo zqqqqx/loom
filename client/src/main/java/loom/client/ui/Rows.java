@@ -1,14 +1,13 @@
 package loom.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import java.util.List;
 import loom.client.Keys;
 import loom.client.Option;
 
 /** Draws settings with their controls. The menu, the search and the screen editor share this. */
 final class Rows {
 	/** The slider being dragged and the key being chosen. */
-	Option dragging, binding;
+	Option dragging, binding, typing;
 	private final Ui ui;
 
 	Rows(Ui ui) {
@@ -61,11 +60,12 @@ final class Rows {
 				float w = ui.width(o.shown(), 3) + 36;
 				if (chip(o, o.shown(), right, mid, w, false)) o.turn(1);
 			}
-			case KEY -> {
+			case KEY, MACRO -> {
 				boolean asks = binding == o;
 				String text = asks ? "Press a key" : o.shown();
 				if (chip(o, text, right, mid, Math.max(44, ui.width(text, 3) + 28), asks)) binding = o;
 			}
+			case TEXT -> { }
 			case COLOR -> {
 				ui.box(right - 44, mid - 14, 44, 28, Ui.alpha(Ui.WHITE, 0.3f));
 				ui.fill(right - 41, mid - 11, 38, 22, (int) (long) o.get());
@@ -118,9 +118,56 @@ final class Rows {
 	}
 
 	static boolean opens(Option o) {
-		return !o.options.isEmpty() || o.type == Option.Type.COLOR;
+		return !o.options.isEmpty();
 	}
-	static List<Option> inside(Option o) {
-		return o.options;
+	/** Height of what belongs under the line: the colors, or a field to type in. */
+	static float below(Option o) {
+		return switch (o.type) {
+			case COLOR -> 52;
+			case TEXT, MACRO -> 62;
+			default -> 0;
+		};
+	}
+	void drawBelow(Option o, float x, float y, float w) {
+		if (o.type == Option.Type.COLOR) colors(o, x, y + 2, w);
+		else if (below(o) > 0) field(o, x, y - 8, w);
+	}
+	private void field(Option o, float x, float y, float w) {
+		boolean on = typing == o;
+		float lit = ui.move("f" + o.id, on ? 1 : ui.over(x, y, w, 52) ? 0.4f : 0, 0.1f);
+		ui.box(x, y, w, 52, Ui.alpha(Ui.WHITE, 0.07f + 0.07f * lit));
+		String text = o.text();
+		float room = w - 40;
+		// The end stays visible while typing.
+		while (on && ui.width(text, 3) > room) text = text.substring(1);
+		if (text.isEmpty() && !on) ui.text(ui.fit(o.hint, room, 3), x + 18, y + 26, 3, Ui.alpha(Ui.WHITE, 0.3f));
+		else ui.text(ui.fit(text, room, 3), x + 18, y + 26, 3, Ui.WHITE);
+		if (on && System.nanoTime() / 530_000_000 % 2 == 0) ui.fill(x + 20 + ui.width(text, 3), y + 14, 3, 24, Ui.WHITE);
+		if (ui.hit(x, y, w, 52)) typing = o;
+		else if (on && ui.pressed) typing = null;
+	}
+	/** Keys for the open field. Returns true if the field took it. */
+	boolean type(net.minecraft.client.input.KeyEvent event) {
+		if (typing == null) return false;
+		String text = typing.text();
+		switch (event.key()) {
+			case InputConstants.KEY_ESCAPE, InputConstants.KEY_RETURN -> typing = null;
+			case InputConstants.KEY_BACKSPACE -> {
+				if (!text.isEmpty()) typing.text(event.hasControlDown() ? "" : text.substring(0, text.offsetByCodePoints(text.length(), -1)));
+			}
+			default -> {
+				if (event.isPaste()) add(net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard());
+			}
+		}
+		return true;
+	}
+	boolean type(net.minecraft.client.input.CharacterEvent event) {
+		if (typing == null) return false;
+		if (event.isAllowedChatCharacter()) add(event.codepointAsString());
+		return true;
+	}
+	private void add(String more) {
+		String all = typing.text() + more.replaceAll("[\\r\\n]", " ");
+		typing.text(all.length() > 250 ? all.substring(0, 250) : all);
 	}
 }

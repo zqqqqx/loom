@@ -77,7 +77,7 @@ public final class Potions extends HudPart {
 				put(ui, name, right, w, mid - 13, 2, Ui.GREY);
 				mid += 11;
 			}
-			put(ui, l.time, right, w, mid, 3, low ? 0xFFFF7A7A : Ui.WHITE);
+			put(ui, l.time, right, w, mid, 3, low ? 0xFFFF7A7A : Hud.color());
 			y += LINE;
 		}
 	}
