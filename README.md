@@ -60,7 +60,7 @@ Your password never reaches Loom. You enter it on Microsoft's own sign-in page. 
 - Loom is free, open source and non-commercial
 - The game starts only after a successful sign-in and ownership check
 - Game files come directly from Mojang's servers. Loom does not redistribute them
-- Status: first beta is public. Until this ID is approved, the beta signs in with the application ID of the official Minecraft Launcher. That will change to this ID as soon as it is approved
+- Status: first beta is public, it does not use this ID yet
 
 Questions: please open an issue in this repository.
 
