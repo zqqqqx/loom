@@ -65,7 +65,7 @@ fn copy_title(title: &str, taken: &[&str]) -> String {
 impl App {
     /// 0 = closed, 1 = the list of packs is completely there.
     pub fn picker_open(&self, ctx: &egui::Context) -> f32 {
-        ctx.animate_bool_with_time(egui::Id::unique("picker"), self.popup == Popup::Packs, 0.15)
+        ctx.animate_bool_with_time(egui::Id::unique("picker"), self.popup == Popup::Packs, self.secs(0.15))
     }
     pub fn open_picker(&mut self) {
         self.popup = Popup::Packs;

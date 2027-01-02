@@ -87,6 +87,8 @@ pub struct Shot {
 struct Config {
     /// All packs side by side instead of one alone.
     shelf: bool,
+    /// Pages and islands change without moving.
+    calm: bool,
     /// Folder of the pack that was open last.
     last: String,
     /// Accounts can be switched from inside a game.
@@ -94,7 +96,7 @@ struct Config {
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { shelf: true, last: String::new(), switch_in_game: true }
+        Self { shelf: true, calm: false, last: String::new(), switch_in_game: true }
     }
 }
 impl Config {
@@ -335,7 +337,7 @@ impl App {
         }
         self.finish_rename();
         // On the shelf the islands glide, alone one falls apart and the next is built.
-        if !self.config.shelf || self.page == Page::Library {
+        if !self.config.calm && (!self.config.shelf || self.page == Page::Library) {
             self.motion = match self.motion {
                 // Nothing of the next island is there yet, so it can still become another one.
                 Motion::Switch { from, since } if since.elapsed().as_secs_f32() < NOTHING_BUILT => Motion::Switch { from, since },
@@ -425,7 +427,7 @@ impl App {
     /// Starts the dive when a game comes up, and picks up textures and faces that arrived.
     fn follow(&mut self, ctx: &egui::Context, frame: &eframe::Frame, games: &[Game]) {
         for g in games.iter().filter(|g| g.step == Step::Running) {
-            if self.dived.insert(g.id) && self.page == Page::Home && g.pack.folder == self.folder() && matches!(self.motion, Motion::Still) {
+            if self.dived.insert(g.id) && self.page == Page::Home && g.pack.folder == self.folder() && matches!(self.motion, Motion::Still) && !self.config.calm {
                 self.motion = Motion::Dive { since: Instant::now() };
                 self.popup = Popup::None;
             }
@@ -477,7 +479,9 @@ impl eframe::App for App {
         let island = self.island(self.current);
         let (mut title, mut shown, mut interface, mut dark) = (1.0, self.current, 1.0, 0.0);
         let id = ui.scope_id();
-        let front = ctx.animate_value_with_time(id.with("shelf"), self.current as f32, 0.3);
+        let calm = self.config.calm;
+        let secs = |t: f32| if calm { 0.0 } else { t };
+        let front = ctx.animate_value_with_time(id.with("shelf"), self.current as f32, secs(0.3));
         let mut view = if self.config.shelf && !matches!(self.page, Page::New | Page::Modpacks) {
             let all: Vec<usize> = (0..self.packs.len()).map(|i| self.island(i)).collect();
             View::shelf(&all, front)
@@ -522,21 +526,21 @@ impl eframe::App for App {
         }
         // A new pack's island grows while its parts come together.
         if matches!(self.page, Page::New | Page::Modpacks) {
-            let part = ctx.animate_value_with_time(id.with("draft"), self.draft_progress(), 0.7);
+            let part = ctx.animate_value_with_time(id.with("draft"), self.draft_progress(), secs(0.7));
             view = View::building(self.draft.as_ref().map_or(0, |d| d.island), build(part));
         }
         // The island glides aside for pages and disappears behind those that need all the room.
         let ease = |t: f32| t * t * (3.0 - 2.0 * t);
-        let aside = ease(ctx.animate_bool_with_time(id.with("aside"), self.page != Page::Home, 0.35));
-        let covered = ease(ctx.animate_bool_with_time(id.with("covered"), matches!(self.page, Page::Logs | Page::Islands), 0.25));
-        let left = ease(ctx.animate_bool_with_time(id.with("left"), !matches!(self.page, Page::Home | Page::Library), 0.35));
-        let right = ease(ctx.animate_bool_with_time(id.with("right"), self.page == Page::Library, 0.35));
+        let aside = ease(ctx.animate_bool_with_time(id.with("aside"), self.page != Page::Home, secs(0.35)));
+        let covered = ease(ctx.animate_bool_with_time(id.with("covered"), matches!(self.page, Page::Logs | Page::Islands), secs(0.25)));
+        let left = ease(ctx.animate_bool_with_time(id.with("left"), !matches!(self.page, Page::Home | Page::Library), secs(0.35)));
+        let right = ease(ctx.animate_bool_with_time(id.with("right"), self.page == Page::Library, secs(0.35)));
         view.shift = glam::vec2(-0.52, -0.16) * left + glam::vec2(crate::library::middle(screen.width() / s) * 2.0 * s / screen.width() - 1.0, 0.09) * right;
         view.placed.iter_mut().skip(1).filter(|p| !p.leaving).for_each(|p| p.light *= 1.0 - aside);
         view.placed.retain(|p| p.light > 0.01);
 
         // The island turns a little with the mouse and rests when the mouse does.
-        let goal = ctx.pointer_hover_pos().map_or(Vec2::ZERO, |p| (p - screen.center()) / screen.size() * vec2(-0.12, 0.06));
+        let goal = ctx.pointer_hover_pos().filter(|_| !calm).map_or(Vec2::ZERO, |p| (p - screen.center()) / screen.size() * vec2(-0.12, 0.06));
         self.sway += (goal - self.sway) * (1.0 - (-6.0 * ctx.input(|i| i.stable_dt).min(0.1)).exp());
         view.sway = glam::vec2(self.sway.x, self.sway.y);
         if !matches!(self.motion, Motion::Still) || (covered < 1.0 && (goal - self.sway).length() > 2e-4) {
@@ -769,10 +773,20 @@ impl App {
         d.text(d.w - 48.0, 1028.0, Align2::RIGHT_CENTER, 17.0, concat!("Loom ", env!("CARGO_PKG_VERSION")), 0.45);
     }
     /// A setting of Loom itself: all islands or only one on the start view.
+    /// How long something moves, nothing if the player does not like that.
+    pub fn secs(&self, time: f32) -> f32 {
+        if self.config.calm { 0.0 } else { time }
+    }
     pub fn view_setting(&mut self, d: &Draw) {
         d.text(d.w - 108.0, 1028.0, Align2::RIGHT_CENTER, 20.0, "Show all islands on the start view", 0.66);
         if d.toggle("view", "Show all islands on the start view", d.w - 92.0, 1016.0, self.config.shelf) {
             self.config.shelf ^= true;
+            self.config.save();
+        }
+        let x = d.w - 108.0 - d.text_width(20.0, "Show all islands on the start view") - 48.0;
+        d.text(x - 56.0, 1028.0, Align2::RIGHT_CENTER, 20.0, "Animations", 0.66);
+        if d.toggle("calm", "Animations", x - 44.0, 1016.0, !self.config.calm) {
+            self.config.calm ^= true;
             self.config.save();
         }
     }

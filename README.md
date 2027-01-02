@@ -4,7 +4,7 @@ A clean, minimal launcher for Minecraft: Java Edition, built for Fabric and Modr
 
 > Early development. There is nothing to download yet.
 
-## What it will do
+## What it does
 
 - Create your own modpacks for the Minecraft and Fabric version you choose
 - Manage them in one place: add, update, turn off or remove mods, and rename, duplicate or delete whole packs
@@ -12,8 +12,21 @@ A clean, minimal launcher for Minecraft: Java Edition, built for Fabric and Modr
 - Import and export `.mrpack` files
 - Check dependencies and conflicts before updating mods, and go back in one click
 - Show every modpack as its own small 3D world
+- Start a pack straight into a world or server, and look through its screenshots
+- Play with several accounts, also at the same time
 
-No ads, no news feed, no in-game features.
+No ads, no news feed, no cosmetics.
+
+## In the game
+
+Loom brings one small mod for Minecraft 26.3 and 26.4.1. Right Shift opens its menu: just type, and the search finds every setting of Loom and of Minecraft. Every feature can be switched off, and a pack can go without the mod.
+
+- **Quality of Life:** zoom, fullbright, clear view, low fire and shield, waypoints, saturation, shulker preview, locked slots, scoreboard, screenshot preview, auto reconnect, text shortcuts
+- **Chat:** mentions, highlights, filters, tabs, search, timestamps, long history
+- **PvP:** keystrokes, armor, potions, totems, crosshair, hit color, hitboxes, reach, combo, freelook, tiers
+- **Visuals:** block outline, loot beams, waving capes, time of day, clear weather
+
+Some servers forbid some of these. Loom knows the published rules of a few large ones and asks before you join. The rules of a server always come first, so check them yourself.
 
 ## Sign-in
 
@@ -27,6 +40,7 @@ Loom has no server of its own, no telemetry and no ads. It will only connect to:
 - Mojang, to download the game and Java
 - Fabric, to download the mod loader
 - Modrinth, to search for and download mods, resource packs, shaders and modpacks
+- MCTiers, only if you switch on PvP tiers. It gets the public account ids of the players near you
 - Sites on Modrinth's list of allowed hosts, if a modpack you import links to files there
 
 Your password never reaches Loom. You enter it on Microsoft's own sign-in page. Sign-in tokens are stored only on your PC, protected by Windows, and deleted when you sign out.
