@@ -1636,6 +1636,33 @@
 				]
 			},
 			{
+				"id": "shieldfix",
+				"name": "Shield fix",
+				"words": "schild schilde anzeige blocken shield fixes desync hochhalten",
+				"on": true,
+				"options": [
+					{
+						"id": "shieldfix.wait",
+						"name": "Show it only once it blocks",
+						"words": "verzögerung delay 5 ticks"
+					}
+				],
+				"styles": [
+					{
+						"name": "Right away",
+						"values": {
+							"shieldfix.wait": 0
+						}
+					},
+					{
+						"name": "Once it blocks",
+						"values": {
+							"shieldfix.wait": 1
+						}
+					}
+				]
+			},
+			{
 				"id": "freelook",
 				"name": "Freelook",
 				"words": "umsehen kamera perspektive 360",

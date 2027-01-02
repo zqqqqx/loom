@@ -28,7 +28,8 @@
 		],
 		"no": [
 			"texts",
-			"hitbox"
+			"hitbox",
+			"shieldfix.wait"
 		]
 	},
 	{

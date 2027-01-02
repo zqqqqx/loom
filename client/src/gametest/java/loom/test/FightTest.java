@@ -109,6 +109,88 @@ final class FightTest {
 		command("kill @e[type=husk]");
 	}
 
+	/** Another player whose shield comes one tick after the news that it is used, as it happens on servers. */
+	void shield() {
+		s.run(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+		command("gamemode creative @a");
+		command("time set noon");
+		command("execute as @a at @s run tp @s ~ ~ ~ 0 5");
+		s.test.waitTicks(5);
+		for (boolean on : new boolean[] { false, true }) {
+			s.run(mc -> {
+				Options.get("shieldfix").set(on ? 1 : 0);
+				other = new net.minecraft.client.player.RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(new java.util.UUID(7, on ? 1 : 2), "Other"));
+				other.setId(on ? 900001 : 900002);
+				other.snapTo(mc.player.getX(), mc.player.getY(), mc.player.getZ() + 3, 180, 0);
+				other.setYHeadRot(180);
+				other.setYBodyRot(180);
+				other.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE));
+				mc.level.addEntity(other);
+				use(3);
+			});
+			s.test.waitTicks(1);
+			s.run(mc -> hold(0));
+			s.test.waitTicks(2);
+			check(s.ask(mc -> other.isUsingItem() && !other.isBlocking()), "a raised shield does not block at once");
+			s.test.waitTicks(8);
+			check(s.ask(mc -> other.isBlocking()) == on, on ? "the shield that came late is up" : "Minecraft alone loses it");
+			check(s.ask(mc -> pose() == net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK) == on, "and its arm is seen like that");
+			s.shot("shield-" + (on ? "fixed" : "minecraft"));
+			if (!on) s.run(mc -> mc.level.removeEntity(other.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+		}
+		// A hit: the server sends the same shield with less durability. Seen before the next tick.
+		check(s.ask(mc -> {
+			hold(20);
+			return loom.client.pvp.Shields.shown(other) && pose() == net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK && up(other.getOffhandItem());
+		}), "it stays up when it is hit");
+		s.run(mc -> {
+			var bow = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CROSSBOW);
+			bow.set(net.minecraft.core.component.DataComponents.CHARGED_PROJECTILES, net.minecraft.world.item.component.ChargedProjectiles.ofNonEmpty(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW))));
+			other.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, bow);
+		});
+		s.test.waitTicks(3);
+		check(s.ask(mc -> pose() == net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK), "a loaded crossbow does not push it down");
+		s.shot("shield-crossbow");
+		s.run(mc -> {
+			use(0);
+			check(!loom.client.pvp.Shields.shown(other), "a lowered shield is down at once");
+			Options.get("shieldfix.wait").set(1);
+		});
+		s.test.waitTicks(3);
+		s.run(mc -> use(3));
+		s.test.waitTicks(2);
+		check(s.ask(mc -> !loom.client.pvp.Shields.shown(other)), "with the wait it is not up yet");
+		s.test.waitTicks(6);
+		check(s.ask(mc -> loom.client.pvp.Shields.shown(other)), "and then it is");
+		s.run(mc -> {
+			Options.get("shieldfix.wait").set(0);
+			mc.level.removeEntity(other.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+		});
+	}
+	private net.minecraft.client.player.RemotePlayer other;
+	private void hold(int damage) {
+		var shield = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD);
+		shield.setDamageValue(damage);
+		other.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, shield);
+	}
+	/** What the server sends: 1 means that a hand is used, 2 that it is the left one. */
+	@SuppressWarnings("unchecked")
+	private void use(int flags) {
+		try {
+			var data = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("DATA_LIVING_ENTITY_FLAGS");
+			data.setAccessible(true);
+			other.getEntityData().set((net.minecraft.network.syncher.EntityDataAccessor<Byte>) data.get(null), (byte) flags);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+	private net.minecraft.client.model.HumanoidModel.ArmPose pose() {
+		return ((net.minecraft.client.renderer.entity.state.AvatarRenderState) net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(other, 1)).leftArmPose;
+	}
+	private boolean up(net.minecraft.world.item.ItemStack stack) {
+		return new net.minecraft.client.renderer.item.properties.conditional.IsUsingItem().get(stack, null, other, 0, net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
+	}
+
 	void cape() {
 		s.run(mc -> {
 			on("cape");

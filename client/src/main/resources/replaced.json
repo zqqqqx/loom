@@ -4,5 +4,6 @@
 	{ "mod": "zoomify", "name": "Zoomify", "file": "zoomify", "option": "zoom" },
 	{ "mod": "ok_zoomer", "name": "Ok Zoomer", "file": "ok-zoomer", "option": "zoom" },
 	{ "mod": "morechathistory", "name": "More Chat History", "file": "morechathistory", "option": "history" },
-	{ "mod": "chat_heads", "name": "Chat Heads", "file": "chat_heads", "option": "heads" }
+	{ "mod": "chat_heads", "name": "Chat Heads", "file": "chat_heads", "option": "heads" },
+	{ "mod": "shieldfixes", "name": "Shield Fixes", "file": "shieldfixes", "option": "shieldfix" }
 ]

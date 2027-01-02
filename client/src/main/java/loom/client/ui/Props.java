@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import loom.client.Loom;
+import loom.client.pvp.Shields;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -173,6 +174,22 @@ final class Props {
 			model(s.rightHandItemState, s.rightHandItemStack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND);
 			if (!s.rightHandItemState.isEmpty()) s.rightArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.ITEM;
 		}
+		return entity(s, x, z, yaw);
+	}
+	/** Somebody with a sword and a shield, held up or not. */
+	static Stage.Piece guard(PlayerSkin skin, double x, double z, float yaw, Pose how, boolean up) {
+		var s = new AvatarRenderState();
+		s.entityType = EntityTypes.PLAYER;
+		s.skin = skin;
+		pose(s, how);
+		s.rightHandItemStack = stack(Items.DIAMOND_SWORD);
+		model(s.rightHandItemState, s.rightHandItemStack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND);
+		s.rightArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.ITEM;
+		s.leftHandItemStack = stack(Items.SHIELD);
+		Shields.picture = up;
+		model(s.leftHandItemState, s.leftHandItemStack, ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
+		Shields.picture = false;
+		s.leftArmPose = up ? net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK : net.minecraft.client.model.HumanoidModel.ArmPose.ITEM;
 		return entity(s, x, z, yaw);
 	}
 	private static void pose(HumanoidRenderState s, Pose how) {

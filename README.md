@@ -27,7 +27,7 @@ Small live pictures show what a setting does before you use it. Most looks come 
 
 - **Visuals:** zoom, five kinds of motion blur, fullbright, low fire and shield, clear view, block outline, loot beams, waving capes, time of day, clear weather
 - **HUD:** keystrokes, armor, potions, totems, scoreboard, FPS, ping, position, day, clock, clicks, reach, combo. Drag, resize, add and remove them on the screen
-- **PvP:** crosshair, hitboxes that change their color in reach, hit color, freelook, tiers
+- **PvP:** crosshair, hitboxes that change their color in reach, hit color, shields of others shown as they really are, freelook, tiers
 - **Chat:** mentions, highlights, filters, tabs, search, timestamps, long history, text shortcuts
 - **Inventory:** saturation, shulker preview, locked slots
 - **Tools:** waypoints, screenshot preview, auto reconnect

@@ -51,6 +51,7 @@ final class Preview {
 		});
 		ALL.put("hitbox", Preview::hitbox);
 		ALL.put("hit", Preview::hit);
+		ALL.put("shieldfix", Preview::shields);
 		ALL.put("freelook", Preview::freelook);
 		ALL.put("tiers", (ui, slot, x, y, w, h, time, small) -> named(ui, slot, x, y, w, h, Component.literal("HT3 ").withColor(0xFFD479).append(Component.literal("Mira").withColor(0xFFFFFF))));
 		for (String id : new String[] { "me", "words", "hide", "stack", "times", "heads" }) ALL.put(id, Preview::chat);
@@ -153,6 +154,24 @@ final class Preview {
 		s.add(Props.person(Props.skin(9), 0.9, 1.3, 85, new Props.Pose(time * 20, 1, 0.3f, swing < 1 ? swing : 0), Items.DIAMOND_SWORD, false, true, false));
 		s.add(Props.person(Props.skin(15), -0.7 - (hurt ? 0.12 : 0), 1.3, -95, new Props.Pose(time * 20, 2, hurt ? 0.7f : 0.2f, 0), Items.NETHERITE_AXE, true, false, hurt));
 		ui.stage(s, slot, x, y, w, h);
+	}
+	/** The same player twice, shortly after the shield goes up and when it blocks. */
+	private static void shields(Ui ui, Object slot, float x, float y, float w, float h, float time, boolean small) {
+		sky(ui, x, y, w, h);
+		boolean wait = on("shieldfix.wait");
+		double apart = small ? 0.85 : 1.5;
+		var still = new Props.Pose(time * 20, 0.6f, 0.2f, 0);
+		ui.stage(new Stage(key("shields", wait, time), new Vec3(0, 1.45, -4), new Vec3(0, 1.05, 1.4), 30).add(Props.meadow())
+			.add(Props.guard(Props.skin(9), apart, 1.4, 180, still, !wait)).add(Props.guard(Props.skin(9), -apart, 1.4, 180, still, true)), slot, x, y, w, h);
+		if (small) return;
+		float step = h * 0.62f;
+		label(ui, "0.1 s", x + w / 2 - step, y + h - 24);
+		label(ui, "0.3 s, it blocks", x + w / 2 + step, y + h - 24);
+	}
+	private static void label(Ui ui, String text, float x, float y) {
+		float w = ui.width(text, 2);
+		ui.box(x - w / 2 - 10, y - 14, w + 20, 28, 0xB0090A0C);
+		ui.middle(text, x, y, 2, Ui.WHITE);
 	}
 	private static void named(Ui ui, Object slot, float x, float y, float w, float h, Component name) {
 		sky(ui, x, y, w, h);
