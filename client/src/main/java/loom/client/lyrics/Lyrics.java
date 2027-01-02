@@ -1,11 +1,9 @@
 package loom.client.lyrics;
 
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import loom.client.Bridge;
 import loom.client.Option;
 import loom.client.Options;
 import net.minecraft.client.Minecraft;
@@ -21,17 +19,15 @@ import org.joml.Quaternionf;
 public final class Lyrics {
 	private static final Option ON = Options.get("lyrics"), WHERE = Options.get("lyrics.where"), SHOW = Options.get("lyrics.show"), FONT = Options.get("lyrics.font"), COLORS = Options.get("lyrics.colors"), FIRST = Options.get("lyrics.first"), SECOND = Options.get("lyrics.second");
 	private static final Option GLOW = Options.get("lyrics.glow"), SIZE = Options.get("lyrics.size"), HEIGHT = Options.get("lyrics.height"), TILT = Options.get("lyrics.tilt"), UPPER = Options.get("lyrics.upper"), LAST = Options.get("lyrics.last"), TITLE = Options.get("lyrics.title"), OFFSET = Options.get("lyrics.offset"), EDGE = Options.get("lyrics.edge");
-	private static final Option MOVE = Options.get("lyrics.move"), SPEED = Options.get("lyrics.speed"), SIDE = Options.get("lyrics.side"), THIN = Options.get("lyrics.opacity"), DIM = Options.get("lyrics.dim"), GAP = Options.get("lyrics.gap"), ROW = Options.get("lyrics.row"), DARK = Options.get("lyrics.dark"), FOLLOW = Options.get("lyrics.follow");
+	private static final Option MOVE = Options.get("lyrics.move"), SPEED = Options.get("lyrics.speed"), SIDE = Options.get("lyrics.side"), THIN = Options.get("lyrics.opacity"), DIM = Options.get("lyrics.dim"), GAP = Options.get("lyrics.gap"), ROW = Options.get("lyrics.row"), DARK = Options.get("lyrics.dark"), FOLLOW = Options.get("lyrics.follow"), CARD = Options.get("lyrics.card");
 	private static final int WORDS = 0, KARAOKE = 1, SINGLE = 2;
 	private static final int SKY = 0, FRONT = 1, SCREEN = 2;
-	/** How long the song card stays, in milliseconds. */
-	private static final double CARD = 4800;
 
 	/** How it looks, read from the settings once per picture. The live pictures of the menu set others for a moment. */
-	record Look(int show, int font, boolean upper, int first, int second, boolean rainbow, float glow, float tilt, boolean last, int edge, int move, float speed, float opacity, float dim, float gap, float row) {
+	record Look(int show, int font, boolean upper, int first, int second, boolean rainbow, float glow, float tilt, boolean last, int edge, int move, float speed, float opacity, float dim, float gap, float row, double card) {
 		static Look now(int[] cover) {
 			int way = (int) COLORS.get();
-			return new Look((int) SHOW.get(), (int) FONT.get(), UPPER.active(), way == 1 ? cover[0] : FIRST.color(-1), way == 1 ? cover[1] : SECOND.color(-1), way == 2, GLOW.number() / 100, TILT.number() / 100, LAST.active(), EDGE.active() ? DARK.color(0) : 0, (int) MOVE.get(), SPEED.number() / 100, THIN.number() / 100, DIM.number() / 100, GAP.number(), ROW.number());
+			return new Look((int) SHOW.get(), (int) FONT.get(), UPPER.active(), way == 1 ? cover[0] : FIRST.color(-1), way == 1 ? cover[1] : SECOND.color(-1), way == 2, GLOW.number() / 100, TILT.number() / 100, LAST.active(), EDGE.active() ? DARK.color(0) : 0, (int) MOVE.get(), SPEED.number() / 100, THIN.number() / 100, DIM.number() / 100, GAP.number(), ROW.number(), TITLE.active() ? CARD.get() * 1000 : 0);
 		}
 		Verse.Type type() {
 			if (!rainbow) return new Verse.Type(font, upper, first, second, gap, row);
@@ -57,13 +53,18 @@ public final class Lyrics {
 	};
 
 	private static Song song;
-	private static boolean told;
+	private static boolean told, failed;
+	/** Tests play their own songs. */
+	public static boolean listens = true;
 	/** 1 while music plays, 0 a moment after it stopped. */
 	private static float shown;
 	private static long last;
 	/** Direction the words hang in, in degrees. It follows the view softly. */
 	private static float yaw, pitch, goal;
 	private static int line = -2, place, chosen;
+	public static boolean playing() {
+		return song != null && song.playing;
+	}
 	/** For the tests. */
 	public static int place() {
 		return place;
@@ -73,23 +74,28 @@ public final class Lyrics {
 
 	private Lyrics() { }
 
-	/** Something the launcher said. Comes from another thread. */
-	public static void take(JsonObject m) {
-		if (m.has("song") || m.has("lyrics") || m.has("at")) Minecraft.getInstance().execute(() -> {
-			if (m.has("song")) {
-				if (song != null) song.close();
-				song = m.get("song").isJsonObject() ? Song.of(m.getAsJsonObject("song")) : null;
-				line = -2;
-			} else if (song != null && m.has("at")) song.move(m.get("at").getAsDouble(), m.get("playing").getAsBoolean());
-			else if (song != null && m.has("lyrics")) song.lyrics(m.get("lyrics"));
-		});
+	public static void play(Song next) {
+		stop();
+		song = next;
 	}
-	/** A new connection to the launcher knows nothing yet. */
-	public static void forget() {
-		told = false;
+	public static void stop() {
+		if (song != null) song.close();
+		song = null;
+		line = -2;
+	}
+	public static void move(double at, boolean playing) {
+		if (song != null) song.move(at, playing);
+	}
+	public static void lines(List<Song.Line> lines) {
+		if (song != null) song.lines = lines;
+	}
+	static void fail() {
+		failed = true;
 	}
 	public static String status() {
-		if (!Bridge.open()) return "Start the game with Loom to see lyrics";
+		if (!Windows.HERE) return "Only on Windows";
+		if (failed) return "Windows does not say what Spotify plays";
+		if (!ON.active()) return "Shows the words of what you hear in Spotify";
 		if (song == null) return "Play a song in Spotify";
 		return (song.lines == null ? "Looking for the lyrics of " : song.lines.isEmpty() ? "No lyrics for " : "") + song.title + (song.artist.isEmpty() ? "" : ", " + song.artist);
 	}
@@ -97,7 +103,10 @@ public final class Lyrics {
 	/** Once per picture, before anything is drawn. */
 	public static void update() {
 		boolean on = ON.active();
-		if (on != told && Bridge.open()) told = Bridge.send("music", on) == on;
+		if (on != told) {
+			told = on;
+			if (listens) Listener.want(on);
+		}
 		if (!on) return;
 		long time = System.nanoTime();
 		float step = Math.min((time - last) / 1e9f, 0.1f);
@@ -168,19 +177,19 @@ public final class Lyrics {
 		pose.rotate(new Quaternionf().rotationYXZ((float) (tilt * (0.16 * Math.sin(seed * 2.4) + 0.03 * Math.sin(t * 0.7))), (float) (tilt * (0.06 * Math.cos(seed * 1.7) + 0.02 * Math.sin(t * 0.5))), (float) (tilt * 0.05 * Math.sin(seed * 4.1))));
 	}
 	private static double card() {
-		return TITLE.active() ? (System.nanoTime() - song.started) / 1e6 : CARD;
+		return (System.nanoTime() - song.started) / 1e6;
 	}
 
 	/** For the live pictures: a made-up song that repeats, hanging in the evening sky. */
 	public static void example(PoseStack pose, SubmitNodeCollector nodes, double seconds, Object as) {
 		Look look = (Look) as;
 		lean(pose, look.tilt, 3);
-		draw(new Ink.World(pose, nodes), EXAMPLE, seconds * 1000 % 7600, look, 1, CARD);
+		draw(new Ink.World(pose, nodes), EXAMPLE, seconds * 1000 % 7600, look, 1, Double.MAX_VALUE);
 	}
 	public static Object look() {
 		return Look.now(EXAMPLE.colors);
 	}
-	private static final Song EXAMPLE = new Song("Loom", "", 0, 0, false, new int[] { 0xFFFF8A5C, 0xFF7FB8FF });
+	private static final Song EXAMPLE = new Song("Loom", "", 0, 0, false, new Cover(new byte[0], 0xFFFF8A5C, 0xFF7FB8FF));
 	static {
 		EXAMPLE.lines = Song.lines(List.of(300d, 4000d, 7600d), List.of("Every word lights up", "the moment you hear it", ""), List.of(new double[0], new double[0], new double[0]));
 	}
@@ -200,7 +209,7 @@ public final class Lyrics {
 			first = l.at();
 			break;
 		}
-		if (card < CARD && at < first) card(ink, song, card, look, alpha * smooth((first - at) / 400));
+		if (card < look.card && at < first) card(ink, song, card, look, alpha * smooth((first - at) / 400));
 		for (int i = Math.max(0, now - 2); i <= now; i++) {
 			Song.Line l = song.lines.get(i);
 			if (l.words().length == 0) continue;
@@ -301,7 +310,7 @@ public final class Lyrics {
 	}
 	/** Cover, name and artist when a song begins. */
 	private static void card(Ink ink, Song song, double t, Look look, float alpha) {
-		float out = smooth((t - CARD + 500) / 500), a = alpha * (1 - out);
+		float out = smooth((t - look.card + 350) / 350), a = alpha * (1 - out);
 		if (a < 0.02f) return;
 		Verse.Letter title = Verse.whole(song.title, look.font, Verse.mix(look.first, -1, 0.3f)), artist = Verse.whole(song.artist, look.font, -1);
 		float ts = Math.min(1.5f, 130 / Math.max(1, title.width())), as = Math.min(0.85f, 130 / Math.max(1, artist.width()));
@@ -314,7 +323,7 @@ public final class Lyrics {
 		write(ink, title, x + title.width() * ts / 2 + (1 - k1) * 12, -5 + rise, ts, 0, a * k1, look.glow * 0.7f, look.edge);
 		write(ink, artist, x + artist.width() * as / 2 + (1 - k2) * 12, 8 + rise, as, 0, a * k2 * 0.8f, 0, look.edge);
 		// A thin line that runs out as long as the card stays.
-		float rest = text * k3 * (1 - (float) Math.clamp(t / CARD, 0, 1));
+		float rest = text * k3 * (1 - (float) Math.clamp(t / look.card, 0, 1));
 		if (rest > 0.5f) ink.bar(x, 15 + rise, rest, 0.8f, Math.round(a * 200) << 24 | look.second & 0xFFFFFF);
 	}
 

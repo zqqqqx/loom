@@ -1,18 +1,15 @@
 package loom.client.lyrics;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.List;
 import loom.client.Game;
 import loom.client.Loom;
 import net.minecraft.resources.Identifier;
 
-/** What is playing right now, as the launcher told it. */
+/** What is playing right now. */
 public final class Song {
 	/** One line with the start of each word, and when its singing ends. All in milliseconds of the song. */
 	public record Line(double at, String[] words, double[] times, double end) { }
@@ -21,7 +18,7 @@ public final class Song {
 	public final String title, artist;
 	/** The two strongest colors of the cover. */
 	public final int[] colors;
-	/** Null as long as the launcher is looking for them, empty if there are none. */
+	/** Null as long as they are looked for, empty if there are none. */
 	public List<Line> lines;
 	Identifier cover;
 	private Runnable release = () -> { };
@@ -31,20 +28,15 @@ public final class Song {
 	private long since = System.nanoTime();
 	final long started = since;
 
-	public Song(String title, String artist, double length, double at, boolean playing, int[] colors) {
+	/** `cover` may be null. */
+	public Song(String title, String artist, double length, double at, boolean playing, Cover cover) {
 		this.title = title;
 		this.artist = artist;
 		this.length = length;
 		this.at = at;
 		this.playing = playing;
-		this.colors = colors;
-	}
-	static Song of(JsonObject o) {
-		int[] colors = { 0xFFFFFFFF, 0xFFC8D2E6 };
-		if (o.has("colors") && o.get("colors").isJsonArray()) for (int i = 0; i < 2; i++) colors[i] = 0xFF000000 | o.getAsJsonArray("colors").get(i).getAsInt();
-		var song = new Song(o.get("title").getAsString(), o.get("artist").getAsString(), o.get("length").getAsDouble(), o.get("at").getAsDouble(), o.get("playing").getAsBoolean(), colors);
-		if (o.has("cover") && o.get("cover").isJsonPrimitive()) song.picture(Base64.getDecoder().decode(o.get("cover").getAsString()));
-		return song;
+		colors = cover == null ? new int[] { 0xFFFFFFFF, 0xFFC8D2E6 } : new int[] { cover.first(), cover.second() };
+		if (cover != null && cover.png().length > 0) picture(cover.png());
 	}
 	private void picture(byte[] png) {
 		try {
@@ -71,20 +63,6 @@ public final class Song {
 		return length > 0 ? Math.min(now, length) : now;
 	}
 
-	void lyrics(JsonElement from) {
-		lines = new ArrayList<>();
-		if (!from.isJsonArray()) return;
-		List<Double> starts = new ArrayList<>();
-		List<String> texts = new ArrayList<>();
-		List<double[]> known = new ArrayList<>();
-		for (JsonElement e : from.getAsJsonArray()) {
-			var line = e.getAsJsonArray();
-			starts.add(line.get(0).getAsDouble());
-			texts.add(line.get(1).getAsString().strip());
-			known.add(line.get(2).getAsJsonArray().asList().stream().mapToDouble(JsonElement::getAsDouble).toArray());
-		}
-		lines = lines(starts, texts, known);
-	}
 	/** Words without their own time get one from how long they take to sing, at the pace of this song. */
 	static List<Line> lines(List<Double> starts, List<String> texts, List<double[]> known) {
 		int n = starts.size();

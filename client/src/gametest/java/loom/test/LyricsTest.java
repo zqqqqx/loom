@@ -3,11 +3,15 @@ package loom.test;
 import static loom.test.Steps.check;
 
 import com.google.gson.JsonParser;
+import java.util.List;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.util.Base64;
 import loom.client.Options;
+import loom.client.lyrics.Cover;
+import loom.client.lyrics.Finder;
 import loom.client.lyrics.Lyrics;
+import loom.client.lyrics.Song;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 /** A made-up song, told the way the launcher does it. */
@@ -19,16 +23,18 @@ final class LyricsTest {
 		this.s = s;
 		this.world = world;
 	}
-	private void say(String json) {
-		var m = JsonParser.parseString(json).getAsJsonObject();
-		s.run(mc -> Lyrics.take(m));
+	private void song(int at, boolean lyrics) {
+		s.run(mc -> {
+			Lyrics.play(new Song("Paper Lanterns", "The Test Band", 60000, at, true, new Cover(cover(), 0xFFFF6A5A, 0xFF7FB8FF)));
+			if (lyrics) Lyrics.lines(Finder.parse("[00:02.00]Paper lanterns over the quiet sea\n[00:05.20]carry every little thing we said to somewhere far and bright\n[00:09.50]\n[00:20.00]<00:20.00>Slowly <00:20.90>now"));
+		});
 		s.test.waitTick();
 	}
-	private void song(int at, boolean lyrics) {
-		say("{\"song\":{\"title\":\"Paper Lanterns\",\"artist\":\"The Test Band\",\"length\":60000,\"at\":" + at + ",\"playing\":true,\"colors\":[16738922,8370431],\"cover\":\"" + cover() + "\"}}");
-		if (lyrics) say("{\"lyrics\":[[2000,\"Paper lanterns over the quiet sea\",[]],[5200,\"carry every little thing we said to somewhere far and bright\",[]],[9500,\"\",[]],[20000,\"Slowly now\",[20000,20900]]]}");
+	private void at(int at) {
+		s.run(mc -> Lyrics.move(at, true));
+		s.test.waitTick();
 	}
-	private static String cover() {
+	private static byte[] cover() {
 		var image = new java.awt.image.BufferedImage(96, 96, java.awt.image.BufferedImage.TYPE_INT_RGB);
 		for (int y = 0; y < 96; y++) for (int x = 0; x < 96; x++) image.setRGB(x, y, Color.HSBtoRGB((x + y) / 400f, 0.7f, Math.hypot(x - 48, y - 40) < 22 ? 1 : 0.5f));
 		var out = new ByteArrayOutputStream();
@@ -37,7 +43,23 @@ final class LyricsTest {
 		} catch (java.io.IOException e) {
 			throw new AssertionError(e);
 		}
-		return Base64.getEncoder().encodeToString(out.toByteArray());
+		return out.toByteArray();
+	}
+	/** What is read from the page, without the page. */
+	private static void reading() {
+		var lines = Finder.parse("[ar: Somebody]\n[00:20.5][00:05.25] Chorus here\r\n[00:01.00]<00:01.00> One <00:01.50> two three\n[00:09.1]\nno time");
+		check(lines.stream().map(l -> (int) l.at() + ":" + String.join(" ", l.words())).toList().equals(List.of("1000:One two three", "5250:Chorus here", "9100:", "20500:Chorus here")), "lines get their times and come in order");
+		check(lines.getFirst().times()[1] == 1500 && lines.get(1).times()[1] > 5250, "words keep their own time or get one");
+		check(Finder.plain("Song - Remastered 2011").equals("Song") && Finder.plain("Song (feat. Me) [Live]").equals("Song") && Finder.plain("(I Can't)").equals("(I Can't)"), "names are searched without their extras");
+		// Spotify says 140 seconds where the page says 149. That is the same song, a remix or a much longer one is not.
+		var found = JsonParser.parseString("[{\"trackName\":\"Song Remix\",\"duration\":140,\"syncedLyrics\":\"[00:01.00]wrong\"},{\"trackName\":\"Song\",\"duration\":185,\"syncedLyrics\":\"[00:01.00]long\"},{\"trackName\":\"Song\",\"duration\":148,\"syncedLyrics\":null},{\"trackName\":\"song (Album)\",\"duration\":149,\"syncedLyrics\":\"[00:01.00]right\"}]");
+		check(Finder.best(found, "Song", 140.5).getFirst().words()[0].equals("right") && Finder.best(found, "Song", 100).isEmpty(), "another edition of the same song is found");
+		int[] pixels = new int[6000];
+		java.util.Arrays.fill(pixels, 0xFF808080);
+		java.util.Arrays.fill(pixels, 0, 600, 0xFF780A0A);
+		java.util.Arrays.fill(pixels, 600, 900, 0xFF0A145A);
+		int[] c = Cover.colors(pixels);
+		check((c[0] >> 16 & 255) == 255 && (c[0] & 255) < 110 && (c[1] & 255) == 255 && (c[1] >> 16 & 255) < 110, "a cover gives two different readable colors");
 	}
 	private void style(int n, int where) {
 		s.run(mc -> {
@@ -48,6 +70,8 @@ final class LyricsTest {
 		});
 	}
 	void run() {
+		reading();
+		Lyrics.listens = false;
 		world.getServer().runCommand("time set 13200");
 		world.getServer().runCommand("weather clear");
 		world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 -14");
@@ -58,14 +82,14 @@ final class LyricsTest {
 			style(n, n == 3 ? 2 : n == 4 ? 1 : 0);
 			song(1900, true);
 			for (int at : new int[] { 2350, 3400, 5500, 8000 }) {
-				say("{\"at\":" + at + ",\"playing\":true}");
+				at(at);
 				s.test.waitTicks(at == 2350 && n == 0 ? 12 : 3);
 				s.real("lyrics-" + names[n] + "-" + at);
 			}
 		}
 		world.getServer().runCommand("time set noon");
 		style(0, 0);
-		say("{\"at\":3400,\"playing\":true}");
+		at(3400);
 		s.test.waitTicks(3);
 		s.real("lyrics-day");
 		world.getServer().runCommand("time set 13200");
@@ -104,13 +128,13 @@ final class LyricsTest {
 		for (int move = 0; move < 5; move++) {
 			int m = move;
 			s.run(mc -> Options.get("lyrics.move").set(m));
-			say("{\"at\":7000,\"playing\":true}");
+			at(7000);
 			s.test.waitTicks(2);
 			s.real("lyrics-move-" + move);
 		}
 		s.run(mc -> Options.get("lyrics").options.forEach(o -> o.set(o.usual)));
 		check(s.ask(mc -> Lyrics.status()).length() > 10, "the menu says what goes on");
-		say("{\"song\":null}");
+		s.run(mc -> Lyrics.stop());
 		double off = cost("without a song");
 		song(3000, true);
 		style(1, 0);
@@ -119,16 +143,20 @@ final class LyricsTest {
 		System.out.printf("LOOM cost lyrics: %.2f ms more per picture%n", on - off);
 		check(on - off < 0.6, "lyrics are cheap");
 	}
-	/** With the real launcher code and whatever Spotify plays. Only by hand, see `stand_in_for_the_launcher`. */
+	/** With whatever Spotify plays, and without a launcher. Only by hand. */
 	void live() {
 		style(1, 0);
 		world.getServer().runCommand("time set 13200");
 		world.getServer().runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 -14");
+		s.test.waitTicks(60);
+		boolean playing = s.ask(mc -> Lyrics.playing());
+		System.out.println("LOOM live playing: " + playing);
+		// Paused: the real lines, as if the song went on.
+		if (!playing) s.run(mc -> Lyrics.move(30000, true));
 		for (int i = 0; i < 4; i++) {
-			s.test.waitTicks(70);
+			s.test.waitTicks(50);
 			s.real("live-" + i);
 		}
-		check(loom.client.Bridge.open(), "the launcher is still there");
 		System.out.println("LOOM live known: " + !s.ask(mc -> Lyrics.status()).startsWith("Play a song"));
 	}
 	private double cost(String what) {

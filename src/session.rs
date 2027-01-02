@@ -298,7 +298,7 @@ impl Session {
     fn client(&self, id: u64, pack: &Pack) -> crate::net::Result<Option<game::Client>> {
         let Some(jar) = client::install(&pack.version)? else { return Ok(None) };
         let (line, settings, folder) = (Line::default(), client::file(&pack.folder), game::pack_dir(&pack.folder));
-        let (s, own) = (self.clone(), line.clone());
+        let s = self.clone();
         let bridge = bridge::open(&line, move |said| match said {
             Said::Connected => s.send_accounts(),
             Said::Switch(uuid) if s.0.ask.load(Ordering::Relaxed) => s.switch(id, &uuid),
@@ -310,7 +310,6 @@ impl Session {
                     g.uuid = uuid;
                 });
             }
-            Said::Music(yes) => crate::music::want(id, &own, yes),
             Said::Saved => s.settings_changed(id),
             Said::Copy(path) => {
                 if let Err(e) = copy(&path, &folder) {

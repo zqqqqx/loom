@@ -10,7 +10,6 @@ import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import loom.client.lyrics.Lyrics;
 import net.minecraft.client.Minecraft;
 
 /** Talks to the launcher on this PC: one line of JSON per message. Without a launcher everything else still works. */
@@ -29,7 +28,6 @@ public final class Bridge {
 			socket.setTcpNoDelay(true);
 			out = socket.getOutputStream();
 			send("key", key);
-			Lyrics.forget();
 			Loom.LOG.info("Connected to the launcher");
 			var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
 			for (String line; (line = in.readLine()) != null; ) take(JsonParser.parseString(line).getAsJsonObject());
@@ -61,7 +59,6 @@ public final class Bridge {
 			Accounts.problem = m.get("problem").getAsString();
 			Accounts.waiting = null;
 		}
-		Lyrics.take(m);
 		if (m.has("settings")) Minecraft.getInstance().execute(Options::load);
 	}
 

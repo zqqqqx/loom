@@ -20,8 +20,6 @@ pub enum Said {
     Switch(String),
     /// Plays as the account with this id from now on.
     Playing(String),
-    /// Shows lyrics, or no longer does.
-    Music(bool),
     /// Changed the settings file.
     Saved,
     /// Wants this picture in the clipboard.
@@ -100,8 +98,6 @@ fn listen(mut reader: BufReader<TcpStream>, hear: &dyn Fn(Said)) {
             hear(Said::Playing(id));
         } else if let Some(path) = text("copy") {
             hear(Said::Copy(path.into()));
-        } else if let Some(yes) = m["music"].as_bool() {
-            hear(Said::Music(yes));
         } else if m["saved"] == true {
             hear(Said::Saved);
         }
@@ -144,8 +140,8 @@ mod tests {
         assert_eq!(answer, "{\"settings\":true}\n");
         // A game that has nothing to say for a while is still there.
         std::thread::sleep(HELLO * 3);
-        later.write_all(b"{\"music\":true}\n").unwrap();
-        assert_eq!(heard.recv_timeout(wait).expect("still connected"), Said::Music(true));
+        later.write_all(b"{\"playing\":\"abc\"}\n").unwrap();
+        assert_eq!(heard.recv_timeout(wait).expect("still connected"), Said::Playing("abc".into()));
         assert!(line.is_open());
     }
 }
