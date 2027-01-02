@@ -1,3 +1,5 @@
+<img src="assets/logo/banner.png" alt="Loom">
+
 # Loom
 
 A clean, minimal launcher for Minecraft: Java Edition, built for Fabric and Modrinth.

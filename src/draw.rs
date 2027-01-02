@@ -91,6 +91,33 @@ impl Draw<'_> {
         self.painter.add(mesh);
     }
 
+    /// Loom's name as in its logo, 32 dots wide. The second O is a loom, `woven` says how much of its night is done.
+    pub fn mark(&self, x: f32, y: f32, px: f32, woven: f32) {
+        const LETTERS: [(u8, u8, u8, u8); 14] =
+            [(0, 0, 1, 7), (1, 6, 5, 7), (7, 0, 14, 1), (7, 6, 14, 7), (7, 1, 8, 6), (13, 1, 14, 6), (16, 0, 23, 1), (16, 6, 23, 7), (16, 1, 17, 6), (22, 1, 23, 6), (25, 0, 32, 1), (25, 1, 26, 7), (28, 1, 29, 7), (31, 1, 32, 7)];
+        // Snow, water, northern light and two kinds of dark sky, from below.
+        const SKY: [Color32; 5] = [Color32::from_rgb(0x86, 0xAE, 0xD6), Color32::from_rgb(0x2C, 0x64, 0x96), Color32::from_rgb(0x4F, 0xDD, 0xAE), Color32::from_rgb(0x2A, 0x3A, 0x80), Color32::from_rgb(0x22, 0x2B, 0x66)];
+        let scale = self.painter.ctx().pixels_per_point();
+        let px = (px * self.s * scale).round().max(1.0) / scale;
+        let pos = self.at(x, y);
+        let origin = pos2((pos.x * scale).round() / scale, (pos.y * scale).round() / scale);
+        let mut mesh = egui::Mesh::default();
+        let mut rect = |x0: f32, y0: f32, x1: f32, y1: f32, c: Color32| mesh.add_colored_rect(Rect::from_min_max(origin + vec2(x0, y0) * px, origin + vec2(x1, y1) * px), self.tint(c));
+        for (x0, y0, x1, y1) in LETTERS {
+            rect(x0.into(), y0.into(), x1.into(), y1.into(), Color32::from_rgb(0xF1, 0xEE, 0xF6));
+        }
+        for (column, top) in [2, 3, 3, 4, 4].into_iter().enumerate() {
+            // Row by row, there and back like a shuttle.
+            let done = (0..top).take_while(|row| ((row * 5 + if row % 2 == 0 { column } else { 4 - column }) as f32) < woven * 25.0).count();
+            let left = 17.0 + column as f32;
+            for (row, color) in SKY.iter().enumerate().take(done) {
+                rect(left, 5.0 - row as f32, left + 1.0, 6.0 - row as f32, *color);
+            }
+            rect(left + 0.33, 1.0, left + 0.67, 6.0 - done as f32, Color32::from_rgb(0x8F, 0xC9, 0xE8));
+        }
+        self.painter.add(mesh);
+    }
+
     /// The same, but smaller and then cut off if it is wider than `width`.
     pub fn short_pixel(&self, text: &str, x: f32, y: f32, px: f32, width: f32, centred: bool) {
         let dots = |t: &str| t.bytes().filter(u8::is_ascii).map(|c| self.font.map_or(5, |f| advance(&glyph(f, c)))).sum::<usize>() as f32;

@@ -1,8 +1,14 @@
-//! Puts the finished game mod into the launcher. Build it first with `gradlew build` in `client/`, without it Loom works too.
+//! Puts the finished game mod and the logo into the launcher. Build it first with `gradlew build` in `client/`, without it Loom works too.
 use std::{env, fs, path::Path};
 
 fn main() {
     let out = env::var("OUT_DIR").expect("set by cargo");
+    println!("cargo:rerun-if-changed=assets/logo");
+    println!("cargo:rerun-if-changed=build.rs");
+    // The picture of the file in Windows. Without the Windows SDK Loom still builds.
+    if let Err(e) = winresource::WindowsResource::new().set_icon("assets/logo/loom.ico").set("ProductName", "Loom").set("FileDescription", "Loom").compile() {
+        println!("cargo:warning=No icon in the file: {e}");
+    }
     for game in ["26.3", "26.4.1"] {
         let libs = format!("client/build/{game}/libs");
         println!("cargo:rerun-if-changed={libs}");

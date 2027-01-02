@@ -63,6 +63,9 @@ fn main() -> eframe::Result {
     };
     let testing = shot.is_some();
     let mut viewport = eframe::egui::ViewportBuilder::default().with_title("Loom").with_inner_size([1280.0, 720.0]).with_min_inner_size([960.0, 540.0]).with_decorations(false);
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../client/src/main/resources/assets/loom/icon.png")) {
+        viewport = viewport.with_icon(icon);
+    }
     if testing {
         // Tests must not get in the way of whoever is using the PC.
         viewport = viewport.with_position([-20000.0, -20000.0]).with_active(false).with_taskbar(false);

@@ -137,6 +137,9 @@ pub struct App {
     faces: HashMap<String, TextureHandle>,
     pub thumbs: Vec<TextureId>,
     pub icons: Icons,
+    /// When the name in the corner started to be woven.
+    woven_since: f64,
+    over_mark: bool,
     pub meta: Meta,
     pub loading_meta: Option<Task<Result<Meta>>>,
     pub draft: Option<Draft>,
@@ -237,6 +240,8 @@ impl App {
             packs: Vec::new(),
             current: 0,
             icons: Icons::default(),
+            woven_since: 0.0,
+            over_mark: false,
             meta: Meta::default(),
             loading_meta: Some(loading),
             draft: None,
@@ -608,7 +613,18 @@ impl App {
                 self.back();
             }
         }
-        d.pixel("LOOM", if home { 48.0 } else { 84.0 }, 40.0, 4.0, false, Color32::WHITE);
+        // Woven once at the start, and again whenever the mouse comes.
+        let left = if home { 48.0 } else { 84.0 };
+        let (over, time) = (d.ui.rect_contains_pointer(d.rect(left, 32.0, 128.0, 44.0)), ctx.input(|i| i.time));
+        if over && !self.over_mark {
+            self.woven_since = time;
+        }
+        self.over_mark = over;
+        let woven = if self.config.calm { 1.0 } else { ((time - self.woven_since) / 0.9).min(1.0) as f32 };
+        if woven < 1.0 {
+            ctx.request_repaint();
+        }
+        d.mark(left, 42.0, 4.0, woven);
         for (i, label) in ["Close", "Minimize"].into_iter().enumerate() {
             let x = d.w - 58.0 - 56.0 * i as f32;
             let r = d.button(label, label, d.rect(x - 26.0, 30.0, 52.0, 52.0), true);
