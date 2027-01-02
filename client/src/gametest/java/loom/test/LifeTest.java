@@ -51,6 +51,9 @@ final class LifeTest {
 		tell("Server restarts soon");
 		tell("Server restarts soon");
 		check(lines().size() == 3 && lines().getFirst().endsWith("Server restarts soon (3)"), "repetitions are counted");
+		tell("BUY NOW again");
+		tell("Server restarts soon");
+		check(lines().size() == 3 && lines().getFirst().endsWith("Server restarts soon (4)"), "also around a hidden message: " + lines());
 		world.getServer().runCommand("execute as @a run say hello from me");
 		s.test.waitTicks(3);
 		s.in.pressKey(o -> o.keyChat);
@@ -72,7 +75,7 @@ final class LifeTest {
 			Chat.tab = Chat.Tab.HIDDEN;
 			mc.gui.hud.getChat().rescaleChat();
 		});
-		check(lines().size() == 1 && lines().getFirst().contains("BUY NOW"), "hidden messages can be found");
+		check(lines().size() == 2 && lines().getFirst().contains("BUY NOW"), "hidden messages can be found");
 		s.in.pressKey(InputConstants.KEY_ESCAPE);
 		s.test.waitTicks(3);
 		check(lines().size() == 4, "the closed chat shows everything again");
@@ -149,7 +152,18 @@ final class LifeTest {
 		command("item replace entity @a hotbar.0 with minecraft:cooked_beef 20");
 		s.test.waitTicks(3);
 		check(count(0) == 20, "the server can still change it");
-		s.run(mc -> Options.get("lock").set(0));
+		s.run(mc -> Options.get("lock.move").set(1));
+		s.in.pressKey(o -> o.keySwapOffhand);
+		s.test.waitTicks(5);
+		check(count(0) == 20, "a locked slot does not change hands");
+		s.run(mc -> {
+			var menu = mc.player.inventoryMenu;
+			menu.setCarried(mc.player.getInventory().getItem(0).copyWithCount(1));
+			check(Slots.stops(menu, 20, 0, net.minecraft.world.inventory.ContainerInput.PICKUP_ALL), "collecting with a double click leaves it alone");
+			menu.setCarried(net.minecraft.world.item.ItemStack.EMPTY);
+			Options.get("lock.move").set(0);
+			Options.get("lock").set(0);
+		});
 		s.in.pressKey(InputConstants.KEY_F9);
 		s.test.waitTicks(3);
 		check(count(0) == 0, "without the lock the stack goes, not " + count(0) + " " + s.ask(mc -> mc.gui.screen() + " " + Options.get("drop").active() + " " + Slots.locked(0) + " " + mc.player.getInventory().getSelectedSlot()));

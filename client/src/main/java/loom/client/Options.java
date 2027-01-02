@@ -162,7 +162,7 @@ public final class Options {
 		JsonElement places = moved ? Loom.GSON.toJsonTree(PLACES) : null;
 		CHANGED.clear();
 		moved = false;
-		Thread.ofVirtual().start(() -> write(values, texts, places));
+		WorldData.later(() -> write(values, texts, places));
 	}
 	private static synchronized void write(Map<String, Double> values, Map<String, String> texts, JsonElement places) {
 		try {

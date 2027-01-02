@@ -24,7 +24,7 @@ public final class Again {
 		// Somebody who was in for a while had a working connection, so the counting starts again.
 		if (wasIn && WorldData.seconds() > 30) tries = 0;
 		wasIn = false;
-		if (!ON.active() || Servers.last() == null || !(lost(reason) || KICK.active()) || tries >= TRIES.get()) {
+		if (!Servers.wasLive() || !ON.active() || !(lost(reason) || KICK.active()) || tries >= TRIES.get()) {
 			tries = 0;
 			return false;
 		}

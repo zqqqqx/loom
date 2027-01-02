@@ -90,6 +90,8 @@ final class FightTest {
 
 		var ranks = JsonParser.parseString("{\"mace\":{\"tier\":2,\"pos\":1,\"retired\":true},\"sword\":{\"tier\":3,\"pos\":0,\"peak_tier\":null,\"retired\":false}}").getAsJsonObject();
 		check(Tiers.tag(ranks, "", false).getString().equals("HT3") && Tiers.tag(ranks, "", true).getString().equals("RLT2") && Tiers.tag(ranks, "axe", true) == null, "ranks are read right");
+		var odd = JsonParser.parseString("{\"mace\":{\"tier\":null,\"pos\":1},\"axe\":5,\"sword\":{\"tier\":1,\"pos\":0,\"retired\":null}}").getAsJsonObject();
+		check(Tiers.tag(Tiers.clean(odd), "", true).getString().equals("HT1"), "a strange answer does no harm");
 		check(Tiers.name(new java.util.UUID(0, 0), Component.literal("x")).getString().equals("x"), "server characters are not looked up");
 		command("kill @e[type=husk]");
 	}
@@ -155,5 +157,12 @@ final class FightTest {
 		s.in.typeChars("crosshair");
 		s.test.waitTicks(5);
 		s.shot("found");
+		s.in.pressKey(InputConstants.KEY_ESCAPE);
+		// PvP, then Hits, then the crosshair with its picture.
+		s.click(500, 170 + 128 + 2 * 72 + 36);
+		s.click(1070, 329);
+		s.click(900, 402);
+		s.test.waitTicks(12);
+		s.shot("menu-pvp");
 	}
 }

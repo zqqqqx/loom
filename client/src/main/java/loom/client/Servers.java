@@ -7,8 +7,6 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +22,7 @@ public final class Servers {
 
 	private static final List<Rules> RULES = new ArrayList<>();
 	private static Last last;
-	private static boolean read;
+	private static boolean read, live;
 
 	static {
 		try (var in = new InputStreamReader(Servers.class.getResourceAsStream("/servers.json"), StandardCharsets.UTF_8)) {
@@ -69,31 +67,41 @@ public final class Servers {
 		Rules r = rules(address);
 		return r == null ? address : r.name;
 	}
-	/** Remembers the answer for this server. */
+	/** Remembers the answer for this server, for each feature. */
 	public static void decide(String address, List<Option> about, boolean off) {
-		var data = file(address);
-		var decided = new JsonArray();
-		about.forEach(o -> decided.add(o.id));
-		strings(data, "decided").stream().filter(id -> about.stream().noneMatch(o -> o.id.equals(id))).forEach(decided::add);
-		data.add("decided", decided);
-		data.addProperty("off", off);
+		var data = WorldData.read(WorldData.server(address));
+		if (data == null) return;
+		keep(data, "decided", about, true);
+		keep(data, "allowed", about, !off);
 		WorldData.write(WorldData.server(address), Loom.GSON.toJson(data));
 	}
-	/** The way to the server is free. Switches off there what the player said, and remembers the server. */
-	public static void joining(ServerData server) {
+	private static void keep(JsonObject data, String list, List<Option> about, boolean in) {
+		var all = new JsonArray();
+		strings(data, list).stream().filter(id -> about.stream().noneMatch(o -> o.id.equals(id))).forEach(all::add);
+		if (in) about.forEach(o -> all.add(o.id));
+		data.add(list, all);
+	}
+	/** The way to the server is free. Switches off there what is forbidden and was not allowed by the player, also what is switched on later. */
+	public static void joining(ServerData server, String address) {
 		free();
-		var data = file(server.ip);
-		// Without an answer the careful way.
-		if (!data.has("off") || data.get("off").getAsBoolean()) {
-			Rules r = rules(server.ip);
-			if (r != null) r.no.stream().map(Options.ALL::get).filter(o -> o != null).forEach(o -> o.block(true));
+		Rules r = rules(address);
+		if (r != null) {
+			var allowed = strings(file(address), "allowed");
+			r.no.stream().filter(id -> !allowed.contains(id)).map(Options.ALL::get).filter(o -> o != null).forEach(o -> o.block(true));
 		}
+		live = true;
 		last = new Last(server.name, server.ip);
 		read = true;
 		var kept = new JsonObject();
 		kept.addProperty("name", last.name);
 		kept.addProperty("address", last.address);
-		Thread.ofVirtual().start(() -> WorldData.write(lastFile(), Loom.GSON.toJson(kept)));
+		WorldData.later(() -> WorldData.write(lastFile(), Loom.GSON.toJson(kept)));
+	}
+	/** Whether the connection that just broke was one to the last server, and not to a friend or Realms. Asked once per connection. */
+	public static boolean wasLive() {
+		boolean was = live;
+		live = false;
+		return was;
 	}
 	static void free() {
 		Options.ALL.values().stream().filter(Option::blocked).forEach(o -> o.block(false));
@@ -114,13 +122,7 @@ public final class Servers {
 		return json(WorldData.server(address));
 	}
 	private static JsonObject json(Path file) {
-		try {
-			return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-		} catch (NoSuchFileException e) {
-			return new JsonObject();
-		} catch (IOException | RuntimeException e) {
-			Loom.LOG.warn("Could not read {}: {}", file.getFileName(), e.toString());
-			return new JsonObject();
-		}
+		var o = WorldData.read(file);
+		return o == null ? new JsonObject() : o;
 	}
 }

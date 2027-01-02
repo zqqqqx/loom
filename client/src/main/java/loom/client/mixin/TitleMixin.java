@@ -1,5 +1,6 @@
 package loom.client.mixin;
 
+import loom.client.Servers;
 import loom.client.play.Home;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,6 +20,8 @@ abstract class TitleMixin extends Screen {
 	/** The last server takes the place of Realms, or goes below it. */
 	@Inject(method = "createNormalMenuOptions", at = @At("RETURN"), cancellable = true)
 	private void loom$last(int top, int spacing, CallbackInfoReturnable<Integer> cir) {
+		// From here the way can lead to Realms, which is not the last server.
+		Servers.wasLive();
 		int y = cir.getReturnValueI();
 		if (Home.hidesRealms()) {
 			for (var w : children()) {

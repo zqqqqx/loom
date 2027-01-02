@@ -56,15 +56,17 @@ impl App {
             let (clicked, left) = d.chip(name, right, 458.0);
             if clicked {
                 settings.start_from(on);
-                self.inside.before = Some(before.clone());
+                self.inside.before = Some((file.clone(), before.clone(), settings.clone()));
             }
             right = left - 10.0;
         }
-        if let Some(old) = &self.inside.before
+        // Only as long as nothing else changed, or that would be lost.
+        if let Some((of, old, new)) = &self.inside.before
+            && *of == file
+            && *new == settings
             && d.chip("Undo", right, 458.0).0
         {
             settings = old.clone();
-            self.inside.before = None;
         }
         let area = d.rect(x - 16.0, 512.0, w + 32.0, 424.0);
         let l = d.clipped(area);

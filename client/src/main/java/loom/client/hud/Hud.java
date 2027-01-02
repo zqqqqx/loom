@@ -3,6 +3,7 @@ package loom.client.hud;
 import java.util.List;
 import loom.client.Option;
 import loom.client.Options;
+import loom.client.WorldData;
 import loom.client.play.Points;
 import loom.client.play.Shots;
 import loom.client.look.Look;
@@ -36,6 +37,8 @@ public final class Hud {
 	public static void draw(GuiGraphicsExtractor g) {
 		var mc = Minecraft.getInstance();
 		if (mc.player == null) return;
+		// Also tells that the player is in, for what is kept per world.
+		WorldData.now();
 		Look.update();
 		Points.watch(mc.player);
 		if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;

@@ -26,6 +26,7 @@ public final class PointsScreen extends Game.LoomScreen {
 	private Point deleted;
 	private int deletedAt;
 	private float scroll, room;
+	private final long opened = System.nanoTime();
 
 	public PointsScreen(Screen before, Point fresh) {
 		super("Waypoints");
@@ -54,7 +55,7 @@ public final class PointsScreen extends Game.LoomScreen {
 		float x = (ui.w - W) / 2, y = (ui.h - H) / 2 + 14 * (1 - shown);
 		ui.box(x, y, W, H, Ui.PANEL);
 		ui.text("Waypoints", x + 36, y + 56, 4, Ui.WHITE);
-		if (ui.button("New point", x + W - 36 - 190, y + 30, 190, 52, true)) rename(Points.add("New point", Rows.COLORS[6]));
+		if (minecraft.player != null && ui.button("New point", x + W - 36 - 190, y + 30, 190, 52, true)) rename(Points.add("New point", Rows.COLORS[6]));
 		List<Point> all = new ArrayList<>(Points.all());
 		// This world first, and there the nearest.
 		all.sort(java.util.Comparator.comparing((Point p) -> !p.here()).thenComparing(p -> p.world).thenComparing(Point::distance));
@@ -69,7 +70,7 @@ public final class PointsScreen extends Game.LoomScreen {
 			row(p, x + 36, line, W - 72);
 			line += LINE;
 		}
-		if (all.isEmpty()) ui.middle("No points yet", x + W / 2, top + height / 2, 3, Ui.FAINT);
+		if (all.isEmpty()) ui.middle(minecraft.player == null ? "Join a world first" : "No points yet", x + W / 2, top + height / 2, 3, Ui.FAINT);
 		ui.unclip();
 		ui.pressed = inside ? ui.pressed : pressed;
 		if (deleted != null) {
@@ -144,7 +145,18 @@ public final class PointsScreen extends Game.LoomScreen {
 	}
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		return rows.type(event);
+		// The letter that opened this also arrives as text.
+		return System.nanoTime() - opened > 60_000_000 && rows.type(event);
+	}
+	@Override
+	public void added() {
+		super.added();
+		minecraft.textInputManager().startTextInput(this);
+	}
+	@Override
+	public void removed() {
+		minecraft.textInputManager().stopTextInput(this);
+		super.removed();
 	}
 	@Override
 	public boolean isPauseScreen() {

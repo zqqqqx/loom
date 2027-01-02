@@ -96,8 +96,8 @@ pub struct Inside {
     ready: Vec<usize>,
     pub working: Option<Task<Done>>,
     pub message: String,
-    /// The client settings before a setup was chosen, for going back.
-    pub before: Option<crate::client::Settings>,
+    /// The file, its settings before a setup was chosen and after that, for going back.
+    pub before: Option<(PathBuf, crate::client::Settings, crate::client::Settings)>,
     fast_open: bool,
     pub scroll: f32,
     pub places: Option<crate::worlds::Places>,

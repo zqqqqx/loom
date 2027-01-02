@@ -24,7 +24,8 @@ abstract class ConnectMixin {
 		// A server that hands the player on does not wait for an answer. What is forbidden is off then.
 		List<Option> open = transfer != null ? List.of() : Servers.asks(data.ip);
 		if (open.isEmpty()) {
-			Servers.joining(data);
+			// A handed-on player still carries the old server's entry, only the address is the new one.
+			Servers.joining(data, transfer != null ? address.getHost() : data.ip);
 			return;
 		}
 		mc.gui.setScreen(new WarnScreen(parent, data.ip, open, () -> ConnectScreen.startConnecting(parent, mc, address, data, quick, null)));

@@ -36,8 +36,11 @@ public final class ChatBar {
 	}
 
 	public static void draw(GuiGraphicsExtractor g) {
-		if (!TABS.active() && !SEARCH.active()) return;
 		UI.begin(g);
+		if (!TABS.active() && !SEARCH.active()) {
+			UI.end();
+			return;
+		}
 		var mc = Minecraft.getInstance();
 		// The chat itself follows the GUI scale, so the bar starts right above its highest line.
 		float toUi = UI.h / mc.getWindow().getGuiScaledHeight();

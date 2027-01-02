@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 /** Slots the player locked, and dropping whole stacks. */
 public final class Slots {
@@ -72,12 +73,31 @@ public final class Slots {
 		boolean here = s.container instanceof Inventory && locked(s.getContainerSlot());
 		// Number keys take from the hotbar, which can be another slot than the one under the mouse.
 		if (input == ContainerInput.SWAP) here |= locked(button);
-		boolean stop = here && (input == ContainerInput.THROW ? DROPS.active() : MOVES.active() && input != ContainerInput.CLONE && input != ContainerInput.PICKUP_ALL);
+		boolean stop = here && (input == ContainerInput.THROW ? DROPS.active() : MOVES.active() && input != ContainerInput.CLONE);
+		// A double click collects from everywhere.
+		if (input == ContainerInput.PICKUP_ALL && MOVES.active()) {
+			var held = menu.getCarried();
+			stop = menu.slots.stream().anyMatch(o -> o.container instanceof Inventory && locked(o.getContainerSlot()) && ItemStack.isSameItemSameComponents(o.getItem(), held));
+		}
 		if (stop) tell();
 		return stop;
 	}
 	public static boolean stopsDrop(Inventory inventory) {
 		boolean stop = DROPS.active() && locked(inventory.getSelectedSlot()) && !inventory.getSelectedItem().isEmpty();
+		if (stop) tell();
+		return stop;
+	}
+	/** The key that swaps both hands. */
+	public static boolean stopsSwap(Inventory inventory) {
+		boolean stop = MOVES.active() && (locked(inventory.getSelectedSlot()) || locked(Inventory.SLOT_OFFHAND));
+		if (stop) tell();
+		return stop;
+	}
+	/** Picking a block can fetch it from the inventory and put something else there. */
+	public static boolean stopsPick(Inventory inventory, ItemStack wanted) {
+		if (!MOVES.active() || !LOCK.active() || wanted.isEmpty()) return false;
+		int from = inventory.findSlotMatchingItem(wanted);
+		boolean stop = from >= Inventory.getSelectionSize() && (locked(from) || locked(inventory.getSuitableHotbarSlot()));
 		if (stop) tell();
 		return stop;
 	}

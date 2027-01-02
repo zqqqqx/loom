@@ -34,7 +34,9 @@ public final class Shots {
 	/** Takes the message about a saved picture. Everything else, like an error, goes to the chat as usual. */
 	public static Consumer<Component> message(Consumer<Component> chat) {
 		return text -> {
-			Path saved = ON.active() ? saved(text) : null;
+			var mc = Minecraft.getInstance();
+			// Without the HUD nobody would see the picture.
+			Path saved = ON.active() && mc.player != null && !mc.gui.hud.isHidden() ? saved(text) : null;
 			if (saved == null || !load(saved)) chat.accept(text);
 		};
 	}

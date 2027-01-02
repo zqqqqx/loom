@@ -7,12 +7,26 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import loom.client.items.Contents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.storage.LevelResource;
 
 /** What belongs to one world or server: locked slots and waypoints. It lies in the world's own folder, or next to the settings for servers. */
 public final class WorldData {
+	private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("Loom files").factory());
+	static {
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			WRITER.shutdown();
+			try {
+				WRITER.awaitTermination(5, TimeUnit.SECONDS);
+			} catch (InterruptedException ignored) { }
+		}));
+	}
 	private static Object connection;
 	private static Path file;
 	private static JsonObject data = new JsonObject();
@@ -30,6 +44,7 @@ public final class WorldData {
 		if (current == connection) return data;
 		connection = current;
 		version++;
+		Contents.openedEnder(List.of());
 		data = new JsonObject();
 		file = null;
 		if (current == null) return data;
@@ -41,18 +56,30 @@ public final class WorldData {
 		if (own != null) file = own.getWorldPath(LevelResource.ROOT).resolve("loom.json").normalize();
 		else if (server != null) file = server(server.ip);
 		if (file == null) return data;
+		JsonObject there = read(file);
+		// What cannot be read right now must not be overwritten.
+		if (there == null) file = null;
+		else data = there;
+		return data;
+	}
+	/** An empty object if there is nothing yet, or null if the file is there but cannot be reached. A damaged one is put aside. */
+	static JsonObject read(Path file) {
 		try {
-			data = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+			return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
 		} catch (NoSuchFileException e) {
-			// Nothing kept yet.
-		} catch (IOException | RuntimeException e) {
+			return new JsonObject();
+		} catch (IOException e) {
 			Loom.LOG.warn("Could not read {}: {}", file.getFileName(), e.toString());
-			// Kept for a look, the next change writes a new one.
+			return null;
+		} catch (RuntimeException e) {
+			Loom.LOG.warn("{} is damaged: {}", file.getFileName(), e.toString());
 			try {
 				Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored) { }
+				return new JsonObject();
+			} catch (IOException kept) {
+				return null;
+			}
 		}
-		return data;
 	}
 	public static Path server(String address) {
 		String name = address.toLowerCase(Locale.ROOT).strip().replaceAll("\\.?(:25565)?$", "").replaceAll("[^a-z0-9._-]", "_");
@@ -67,7 +94,11 @@ public final class WorldData {
 		if (file == null) return;
 		Path to = file;
 		String text = Loom.GSON.toJson(data);
-		Thread.ofVirtual().start(() -> write(to, text));
+		later(() -> write(to, text));
+	}
+	/** Writes in the order of the calls. What is still waiting when the game closes is finished first. */
+	public static void later(Runnable what) {
+		WRITER.execute(what);
 	}
 	public static synchronized void write(Path file, String text) {
 		try {

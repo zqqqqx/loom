@@ -1,12 +1,13 @@
 package loom.client.chat;
 
+import com.google.common.collect.MapMaker;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.function.Consumer;
 import loom.client.Game;
 import loom.client.Option;
 import loom.client.Options;
@@ -34,12 +35,14 @@ public final class Chat {
 	/** One part of a text that looks the same. */
 	record Piece(Style style, String text) { }
 
-	/** By the shown text. Goes away together with the message. */
-	private static final Map<Component, Info> KNOWN = new WeakHashMap<>();
+	/** By the very object, because two messages can say the same. Goes away together with the message. */
+	private static final Map<Component, Info> KNOWN = new MapMaker().weakKeys().makeMap();
 	public static Tab tab = Tab.ALL;
 	/** What is searched for, in lower case. Empty shows everything. */
 	public static String search = "";
 	private static String last = "";
+	/** The last message that was not hidden, as it is shown. */
+	private static Component shownLast;
 	private static int times;
 
 	private Chat() { }
@@ -48,8 +51,8 @@ public final class Chat {
 		return HISTORY.active() ? 10_000 : usual;
 	}
 
-	/** Changes a new message. `again` tells that it replaces the one before it. */
-	public static Component arrived(Component text, Runnable removeLast) {
+	/** Changes a new message. `remove` takes away the one it replaces. */
+	public static Component arrived(Component text, Consumer<Component> remove) {
 		List<Piece> pieces = new ArrayList<>();
 		Game.parts(text, (style, s) -> pieces.add(new Piece(style, s)));
 		var plain = new StringBuilder();
@@ -83,15 +86,18 @@ public final class Chat {
 
 		// Only what stands directly above counts as a repetition.
 		boolean again = STACK.active() && !hidden && !all.isBlank() && all.equals(last);
-		times = again ? times + 1 : 1;
-		if (!hidden) last = all;
-		if (again) removeLast.run();
+		if (!hidden) {
+			times = again ? times + 1 : 1;
+			last = all;
+		}
+		if (again && shownLast != null) remove.accept(shownLast);
 
 		MutableComponent out = Component.empty();
 		if (TIMES.active()) out.append(Component.literal(LocalTime.now().format(SECONDS.active() ? LONG : SHORT)).withColor(0x8A8B8E));
 		if (HEADS.active() && sender != null) out.append(Component.object(new PlayerSprite(ResolvableProfile.createResolved(sender.getProfile()), true))).append(" ");
 		shown.forEach(p -> out.append(Component.literal(p.text).withStyle(p.style)));
 		if (again) out.append(Component.literal(" (" + times + ")").withColor(0x8A8B8E));
+		if (!hidden) shownLast = out;
 		KNOWN.put(out, new Info(all, sender != null, named || marked, hidden));
 		return out;
 	}
@@ -201,6 +207,7 @@ public final class Chat {
 	}
 	public static void forget() {
 		last = "";
+		shownLast = null;
 		times = 0;
 	}
 }

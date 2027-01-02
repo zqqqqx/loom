@@ -22,10 +22,9 @@ abstract class ChatMixin {
 
 	@ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true)
 	private Component loom$arrived(Component text) {
-		return Chat.arrived(text, () -> {
-			if (allMessages.isEmpty()) return;
-			GuiMessage old = allMessages.removeFirst();
-			while (!trimmedMessages.isEmpty() && trimmedMessages.getFirst().parent() == old) trimmedMessages.removeFirst();
+		return Chat.arrived(text, old -> {
+			allMessages.removeIf(m -> m.content() == old);
+			trimmedMessages.removeIf(l -> l.parent().content() == old);
 		});
 	}
 	@Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)

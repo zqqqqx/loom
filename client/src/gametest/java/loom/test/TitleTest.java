@@ -40,8 +40,14 @@ final class TitleTest {
 		s.run(mc -> {
 			Servers.decide("play.hypixel.net", Servers.asks("play.hypixel.net"), true);
 			check(Servers.asks("play.hypixel.net").isEmpty(), "the answer is remembered");
-			Servers.joining(new ServerData("Hypixel", "play.hypixel.net", ServerData.Type.OTHER));
+			Servers.joining(new ServerData("Hypixel", "play.hypixel.net", ServerData.Type.OTHER), "play.hypixel.net");
 			check(!Options.get("texts").active() && !Options.get("texts.1").active() && Options.get("texts").get() == 1, "it is off there, but stays switched on elsewhere");
+			Servers.decide("play.hypixel.net", java.util.List.of(Options.get("texts")), false);
+			Servers.joining(new ServerData("Hypixel", "play.hypixel.net", ServerData.Type.OTHER), "play.hypixel.net");
+			Options.get("reach").set(1);
+			check(Options.get("texts").active() && !Options.get("reach").active(), "a yes to one feature does not count for another one");
+			Servers.joining(new ServerData("Hub", "hub.example.net", ServerData.Type.OTHER), "mc.hypixel.net");
+			check(!Options.get("reach").active(), "a server that hands the player on counts as the new one");
 			Options.get("again").set(1);
 			Options.get("again.wait").set(1);
 			Options.get("again.tries").set(2);
@@ -59,6 +65,14 @@ final class TitleTest {
 		s.run(mc -> mc.gui.setScreen(new DisconnectedScreen(new TitleScreen(), Component.literal("x"), Component.literal("You are banned"))));
 		s.test.waitTicks(3);
 		check(!button("Connect"), "nobody goes back after being sent away");
+		s.run(mc -> mc.gui.setScreen(new DisconnectedScreen(new TitleScreen(), Component.literal("x"), Component.translatable("disconnect.timeout"))));
+		s.test.waitTicks(3);
+		check(!button("Connect"), "a lost friend's world or Realm does not lead to the last server");
+		s.run(mc -> mc.gui.setScreen(new loom.client.ui.PointsScreen(new TitleScreen(), null)));
+		s.test.waitTicks(5);
+		s.click(1400, 240);
+		s.test.waitTicks(3);
+		check(s.ask(mc -> mc.gui.screen() instanceof loom.client.ui.PointsScreen), "the list of waypoints also opens without a world");
 		s.run(mc -> {
 			Options.get("again").set(0);
 			mc.gui.setScreen(new TitleScreen());

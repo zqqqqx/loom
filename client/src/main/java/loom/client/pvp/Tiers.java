@@ -82,6 +82,21 @@ public final class Tiers {
 		return Component.literal((old ? "R" : "") + (best % 2 == 0 ? "HT" : "LT") + tier).withColor(COLORS[tier - 1]);
 	}
 
+	/** Keeps only what is complete, so that drawing a name cannot fail on a strange answer. */
+	public static JsonObject clean(JsonObject ranks) {
+		var out = new JsonObject();
+		for (var e : ranks.entrySet()) {
+			try {
+				var r = e.getValue().getAsJsonObject();
+				var kept = new JsonObject();
+				kept.addProperty("tier", r.get("tier").getAsInt());
+				kept.addProperty("pos", r.get("pos").getAsInt());
+				kept.addProperty("retired", r.has("retired") && !r.get("retired").isJsonNull() && r.get("retired").getAsBoolean());
+				out.add(e.getKey(), kept);
+			} catch (RuntimeException ignored) { }
+		}
+		return out;
+	}
 	private static synchronized void ask(UUID id, Known before) {
 		if (KNOWN.get(id) != before) return;
 		if (KNOWN.size() > 2000) KNOWN.clear();
@@ -101,7 +116,7 @@ public final class Tiers {
 				var request = HttpRequest.newBuilder(URI.create("https://mctiers.net/api/v2/profile/" + id + "/rankings")).timeout(Duration.ofSeconds(10)).header("User-Agent", "Loom (github.com/zqqqqx/loom)").build();
 				var answer = http.send(request, HttpResponse.BodyHandlers.ofString());
 				switch (answer.statusCode()) {
-					case 200 -> known.ranks = JsonParser.parseString(answer.body()).getAsJsonObject();
+					case 200 -> known.ranks = clean(JsonParser.parseString(answer.body()).getAsJsonObject());
 					case 404 -> known.ranks = new JsonObject();
 					default -> pause("answer " + answer.statusCode());
 				}
