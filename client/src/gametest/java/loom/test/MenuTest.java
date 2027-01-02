@@ -158,6 +158,43 @@ final class MenuTest {
 		editor();
 	}
 
+	/** What a module costs while it is off, and that it can be switched in the game. */
+	void modules() {
+		var all = Options.MODULES.subList(0, Options.MODULES.size() - 1);
+		s.run(mc -> all.forEach(m -> m.options().forEach(o -> o.set(1))));
+		s.test.waitTicks(20);
+		double on = cost("on");
+		s.test.setScreen(() -> new MenuScreen(null));
+		s.run(mc -> ((MenuScreen) mc.gui.screen()).go(Options.MODULES.size() - 1, 0));
+		s.test.waitTicks(20);
+		s.shot("modules");
+		// Every switch of the list, from top to bottom.
+		for (int i = 0; i < all.size(); i++) s.click(X + 360 + 984 - 22, Y + 116 + 44 + 72 * i + 36);
+		s.test.waitTicks(3);
+		s.shot("modules-off");
+		check(s.ask(mc -> all.stream().allMatch(m -> m.option().get() == 0 && m.options().stream().noneMatch(loom.client.Option::active))), "the game's settings switch every module off, with everything in it");
+		s.test.setScreen(() -> null);
+		double off = cost("off");
+		check(off < 5_000 && off < on / 3, "switched off they cost next to nothing");
+		s.run(mc -> {
+			var text = net.minecraft.network.chat.Component.literal("Hello " + mc.getUser().getName());
+			check(loom.client.chat.Chat.arrived(text, c -> { }) == text, "a message goes through untouched");
+			all.forEach(m -> {
+				m.option().set(1);
+				m.options().forEach(o -> o.set(o.usual));
+			});
+		});
+		check(s.ask(mc -> Options.get("zoom").active()), "and they come back without a restart");
+	}
+	private double cost(String what) {
+		s.test.waitTicks(5);
+		s.run(mc -> Hud.cost = 0);
+		s.test.waitTicks(40);
+		double ns = s.ask(mc -> Hud.cost);
+		System.out.printf("LOOM cost modules %s: %.1f microseconds per picture%n", what, ns / 1000);
+		return ns;
+	}
+
 	/** A scoreboard like those of big servers: a logo, and a frame of one strip per line that lies left of the text's place. */
 	void board() {
 		String font = ",font:\"loom-client-test:board\"}";

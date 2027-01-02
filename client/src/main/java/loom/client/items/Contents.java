@@ -42,6 +42,7 @@ public final class Contents implements TooltipComponent, ClientTooltipComponent 
 		return ON.active() && (SHIFT.get() == 0 || Keys.down(InputConstants.KEY_LSHIFT) || Keys.down(InputConstants.KEY_RSHIFT));
 	}
 	public static void openedEnder(List<ItemStack> items) {
+		if (!ON.active() && !items.isEmpty()) return;
 		ender = items.stream().map(ItemStack::copy).toList();
 		last = null;
 	}

@@ -25,6 +25,7 @@ public final class Food {
 
 	/** Right after Minecraft drew the bar. It fills from the right. */
 	public static void bar(GuiGraphicsExtractor g, Player player, int y, int right) {
+		if (!LINE.active() && !HELD.active()) return;
 		var now = player.getFoodData();
 		FoodProperties held = food(player.getMainHandItem());
 		if (held == null) held = food(player.getOffhandItem());

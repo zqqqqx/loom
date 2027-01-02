@@ -8,6 +8,36 @@ use crate::{
 use eframe::egui::Align2;
 
 impl App {
+    /// The first thing a new player sees.
+    pub fn modules_page(&mut self, d: &Draw) {
+        let (x, w) = (d.w / 2.0 - 80.0, d.w / 2.0 - 16.0);
+        let Some(mut settings) = self.choice.take() else { return self.asked(d.painter.ctx()) };
+        d.short_pixel("Your modules", x, 136.0, 8.0, w, false);
+        d.text(x, 240.0, Align2::LEFT_CENTER, 20.0, "What should Loom add to Minecraft?", 1.0);
+        d.text(x, 270.0, Align2::LEFT_CENTER, 17.0, "What is off does not run. Change it any time, here under Client or in the game's Loom menu", 0.66);
+        let modules = client::modules();
+        for (i, m) in modules.iter().enumerate() {
+            let on = settings.on(&m.feature);
+            let y = 316.0 + 92.0 * i as f32;
+            d.fill(d.rect(x - 16.0, y, w + 32.0, 80.0), if on { 0.09 } else { 0.04 });
+            if d.setting(m.feature.name, m.text, x, y + 6.0, w, on) {
+                settings.switch(&m.feature, !on);
+            }
+        }
+        d.short_text(x, 980.0, 17.0, &self.inside.message.clone(), w - 420.0, 0.74);
+        let vanilla = d.secondary("vanilla", "Vanilla, all off", d.rect(x + w - 408.0, 952.0, 192.0, 56.0), true).clicked();
+        if vanilla {
+            modules.iter().for_each(|m| settings.switch(&m.feature, false));
+        }
+        if d.primary("Start", d.rect(x + w - 200.0, 952.0, 200.0, 56.0), true) || vanilla {
+            match settings.save(&client::shared()) {
+                Ok(()) => return self.asked(d.painter.ctx()),
+                Err(e) => self.inside.message = e,
+            }
+        }
+        self.choice = Some(settings);
+    }
+
     pub fn client_tab(&mut self, d: &Draw, pack: &PackFile, x: f32, w: f32) {
         let ctx = d.painter.ctx();
         let folder = self.folder().to_owned();

@@ -23,6 +23,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 
 /** Everything Loom does with a message before it is shown. What is sent never changes. */
 public final class Chat {
+	private static final Option ON = Options.get("chat");
 	private static final Option ME = Options.get("me"), AT = Options.get("me.at"), BOLD = Options.get("me.bold"), COLOR = Options.get("me.color"), PLING = Options.get("me.sound");
 	private static final Option WORDS = Options.get("words"), LIST = Options.get("words.list"), PLAYERS = Options.get("words.players"), TONE = Options.get("words.color"), SOUND = Options.get("words.sound");
 	private static final Option HIDE = Options.get("hide"), HIDDEN = Options.get("hide.list"), IGNORED = Options.get("hide.players");
@@ -53,6 +54,7 @@ public final class Chat {
 
 	/** Changes a new message. `remove` takes away the one it replaces. */
 	public static Component arrived(Component text, Consumer<Component> remove) {
+		if (!ON.active()) return text;
 		List<Piece> pieces = new ArrayList<>();
 		Game.parts(text, (style, s) -> pieces.add(new Piece(style, s)));
 		var plain = new StringBuilder();
@@ -189,6 +191,8 @@ public final class Chat {
 
 	/** Whether the open tab and the search show a message. */
 	public static boolean shows(GuiMessage m) {
+		// Also what was hidden before comes back, and a chosen tab no longer counts.
+		if (!ON.active()) return true;
 		Info i = KNOWN.get(m.content());
 		if (i == null) return tab == Tab.ALL && search.isEmpty();
 		boolean fits = switch (tab) {

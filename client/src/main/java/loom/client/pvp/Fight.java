@@ -13,7 +13,7 @@ import net.minecraft.world.phys.EntityHitResult;
 
 /** Counts what happens in a fight: hits, their distance and used totems. Only what the game tells anyway. */
 public final class Fight {
-	private static final Option OTHERS = Options.get("totems.others"), RESET = Options.get("combo.reset"), HIDE = Options.get("reach.hide");
+	private static final Option OTHERS = Options.get("totems.others"), RESET = Options.get("combo.reset"), HIDE = Options.get("reach.hide"), TOTEMS = Options.get("totems"), COMBO = Options.get("combo"), REACH = Options.get("reach");
 	private static final Map<Integer, Integer> POPS = new HashMap<>();
 	private static Object player;
 	private static int pops, combo;
@@ -32,6 +32,7 @@ public final class Fight {
 		reachAt = 0;
 	}
 	public static void popped(Entity who) {
+		if (!TOTEMS.active()) return;
 		check();
 		var mc = Minecraft.getInstance();
 		if (who == mc.player) pops++;
@@ -47,7 +48,7 @@ public final class Fight {
 
 	/** The player hit something. */
 	public static void attack(Player me, Entity target) {
-		if (!(target instanceof LivingEntity)) return;
+		if (!REACH.active() || !(target instanceof LivingEntity)) return;
 		// Where the crosshair was, or the nearest point of the body if something else caused the hit.
 		var at = Minecraft.getInstance().hitResult instanceof EntityHitResult hit && hit.getEntity() == target ? hit.getLocation() : target.getBoundingBox().getCenter();
 		reach = me.getEyePosition().distanceTo(at);
@@ -55,6 +56,7 @@ public final class Fight {
 	}
 	/** Somebody was hurt, by whom the game says. */
 	public static void hurt(int who, int by) {
+		if (!COMBO.active()) return;
 		check();
 		var me = Minecraft.getInstance().player;
 		if (me == null) return;

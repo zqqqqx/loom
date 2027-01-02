@@ -68,7 +68,8 @@ public final class Options {
 
 	private static void readModule(JsonObject m) {
 		String name = m.get("name").getAsString();
-		Option own = add(new Option(m.get("id").getAsString(), name, "", "", Option.Type.TOGGLE), 1, null);
+		Option own = add(new Option(m.get("id").getAsString(), name, "Modules", "modul module ein aus", Option.Type.TOGGLE), 1, null);
+		own.note = m.get("text").getAsString();
 		List<Option> list = new ArrayList<>();
 		for (JsonElement o : m.getAsJsonArray("options")) list.add(read(o.getAsJsonObject(), name, own));
 		MODULES.add(new Module(own, m.get("text").getAsString(), list));

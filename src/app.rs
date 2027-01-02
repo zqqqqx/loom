@@ -51,6 +51,8 @@ pub enum Page {
     Modpacks,
     /// All packs in a list, to manage them.
     Library,
+    /// Asked once: which modules the client starts with.
+    Modules,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub enum Popup {
@@ -93,10 +95,12 @@ struct Config {
     last: String,
     /// Accounts can be switched from inside a game.
     switch_in_game: bool,
+    /// The player chose the modules, or Vanilla.
+    asked: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { shelf: true, calm: false, last: String::new(), switch_in_game: true }
+        Self { shelf: true, calm: false, last: String::new(), switch_in_game: true, asked: false }
     }
 }
 impl Config {
@@ -145,6 +149,8 @@ pub struct App {
     pub draft: Option<Draft>,
     pub tab: Tab,
     pub inside: Inside,
+    /// The client's settings while the first question is open.
+    pub choice: Option<crate::client::Settings>,
     pub picking: Option<Task<Option<PathBuf>>>,
     /// The islands changed and have to be loaded again.
     pub new_scene: bool,
@@ -247,6 +253,7 @@ impl App {
             draft: None,
             tab: Tab::Items(Kind::Mod),
             inside: Inside::default(),
+            choice: None,
             picking: None,
             new_scene: false,
             motion: Motion::Still,
@@ -273,7 +280,11 @@ impl App {
         let last = app.config.last.clone();
         app.reload_packs(Some(&last));
         app.load_scene(gpu);
-        if app.packs.is_empty() {
+        // Settings that cannot be read are not touched. Their own page says what is wrong.
+        app.choice = crate::client::Settings::load(&crate::client::shared()).ok();
+        if !app.config.asked && app.shot.is_none() && app.choice.is_some() {
+            app.page = Page::Modules;
+        } else if app.packs.is_empty() {
             app.start_draft(&cc.egui_ctx, None);
         }
         app.session.let_games_ask(app.config.switch_in_game);
@@ -379,6 +390,16 @@ impl App {
         self.shown = Some(shown);
     }
 
+    /// The first question is answered.
+    pub fn asked(&mut self, ctx: &egui::Context) {
+        self.config.asked = true;
+        self.config.save();
+        self.page = Page::Home;
+        self.trail.clear();
+        if self.packs.is_empty() {
+            self.start_draft(ctx, None);
+        }
+    }
     pub fn play(&mut self) {
         self.play_at(None);
     }
@@ -590,6 +611,7 @@ impl eframe::App for App {
             Page::Share => self.share_page(&d),
             Page::Modpacks => self.modpacks_page(&d),
             Page::Library => self.library_page(&d, &games),
+            Page::Modules => self.modules_page(&d),
         }
         d.alpha = interface;
         self.popups(&d, &games);
@@ -607,14 +629,15 @@ impl App {
     fn top_bar(&mut self, d: &Draw, games: &[Game], busy: bool) {
         let ctx = d.painter.ctx();
         let home = self.page == Page::Home;
-        if !home {
+        let first = self.page == Page::Modules;
+        if !home && !first {
             d.strokes(&[(60.0, 47.0), (52.0, 56.0), (60.0, 65.0)], 1.0);
             if d.button("back", "Back", d.rect(36.0, 28.0, 156.0, 56.0), !self.packs.is_empty() || self.page == Page::Modpacks).clicked() {
                 self.back();
             }
         }
         // Woven once at the start, and again whenever the mouse comes.
-        let left = if home { 48.0 } else { 84.0 };
+        let left = if home || first { 48.0 } else { 84.0 };
         let (over, time) = (d.ui.rect_contains_pointer(d.rect(left, 32.0, 128.0, 44.0)), ctx.input(|i| i.time));
         if over && !self.over_mark {
             self.woven_since = time;
@@ -1222,6 +1245,7 @@ impl App {
                 "worlds" => self.tab = Tab::Worlds,
                 "pictures" => self.tab = Tab::Pictures,
                 "islands" => self.show_page(Page::Islands),
+                "modules" => self.page = Page::Modules,
                 "import" => {
                     let from = std::env::var("LOOM_FROM").unwrap_or("NoRisk|Test".into());
                     self.start_draft(ctx, from.split_once('|'));

@@ -21,15 +21,15 @@ No ads, no news feed, no cosmetics.
 
 ## In the game
 
-Loom brings one small mod for Minecraft 26.3 and 26.4.1. Right Shift opens its menu, also from the title screen and the server list. Click the search or just type, and it finds every setting of Loom and of Minecraft. Every feature can be switched off, and a pack can go without the mod.
+Loom brings one small mod for Minecraft 26.3 and 26.4.1. Right Shift opens its menu, also from the title screen and the server list. Click the search or just type, and it finds every setting of Loom and of Minecraft. Everything belongs to one of six modules. Loom asks once which ones you want, or Vanilla for none, and you can switch them later in the launcher or in the game. What is off does not run.
 
 Small live pictures show what a setting does before you use it. Most looks come as ready-made styles, and "My own" opens every detail. Whole setups (Clean, Minimal, PvP, Survival or your own) change everything at once.
 
-- **Visuals:** zoom, five kinds of motion blur, fullbright, low fire and shield, clear view, block outline, loot beams, waving capes, time of day, clear weather
+- **Visuals:** zoom, five kinds of motion blur, fullbright, low fire and shield, clear view, block outline, loot beams for rare things and your own list, waving capes, time of day, clear weather
 - **HUD:** keystrokes, armor, potions, totems, scoreboard, FPS, ping, position, day, clock, clicks, reach, combo. Drag, resize, add and remove them on the screen
 - **PvP:** crosshair, hitboxes that change their color in reach, hit color, shields of others shown as they really are, freelook, tiers
 - **Chat:** mentions, highlights, filters, tabs, search, timestamps, long history, text shortcuts
-- **Inventory:** saturation, shulker preview, locked slots
+- **Inventory:** saturation as golden drumsticks, shulker preview, locked slots
 - **Tools:** waypoints, screenshot preview, auto reconnect
 
 Some servers forbid some of these. Loom knows the published rules of a few large ones and asks before you join. The rules of a server always come first, so check them yourself.

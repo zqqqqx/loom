@@ -21,13 +21,13 @@ abstract class UsingMixin {
 	/** The game would give up here if the shield came later than the news that it is used, and never look again. */
 	@Inject(method = "updatingUsingItem", at = @At("HEAD"))
 	private void loom$shield(CallbackInfo ci) {
-		if (!((Object) this instanceof RemotePlayer player)) return;
+		if (!Shields.active() || !((Object) this instanceof RemotePlayer player)) return;
 		if (!player.isUsingItem()) {
 			loom$since = 0;
 			return;
 		}
 		ItemStack held = player.getItemInHand(player.getUsedItemHand());
-		if (Shields.active() && Shields.raised(player) && !ItemStack.isSameItem(held, useItem)) {
+		if (Shields.raised(player) && !ItemStack.isSameItem(held, useItem)) {
 			useItem = held;
 			useItemRemaining = held.getUseDuration(player) - loom$since;
 		}

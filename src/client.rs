@@ -76,7 +76,7 @@ pub struct Settings {
     #[serde(flatten)]
     rest: BTreeMap<String, Value>,
 }
-fn shared() -> PathBuf {
+pub fn shared() -> PathBuf {
     game::root().join("client.json")
 }
 fn own(folder: &str) -> PathBuf {

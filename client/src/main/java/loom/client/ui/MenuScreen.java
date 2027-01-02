@@ -177,6 +177,18 @@ public final class MenuScreen extends Game.LoomScreen {
 			return;
 		}
 		float line = area(x, y, ROOM), start = line;
+		// A module that is off is still there, but nothing of it runs.
+		if (settings()) {
+			ui.text("Modules", x, line + 20, 2, Ui.FAINT);
+			line += 44;
+			for (var other : Options.MODULES) {
+				if (other == m) continue;
+				if (rows.row(other.option(), x, line, WIDE, 72, null, false, false, false)) other.option().turn(1);
+				line += 72;
+			}
+			ui.text("Menu and HUD", x, line + 32, 2, Ui.FAINT);
+			line += 56;
+		}
 		for (Option o : m.options()) {
 			boolean is = open == o;
 			float part = ui.move("open" + o.id, is ? 1 : 0, 0.16f);
@@ -360,6 +372,10 @@ public final class MenuScreen extends Game.LoomScreen {
 	}
 	/** Jumps to the place of a setting in the menu. */
 	private void reveal(Option o) {
+		if (Options.MODULES.stream().anyMatch(m -> m.option() == o)) {
+			page(Options.MODULES.size() - 1);
+			return;
+		}
 		for (int m = 0; m < Options.MODULES.size(); m++) for (Option top : Options.MODULES.get(m).options()) if (top == o || within(top, o)) {
 			page(m);
 			if (Rows.opens(top)) show(top);
@@ -387,7 +403,7 @@ public final class MenuScreen extends Game.LoomScreen {
 		}
 		if (everything == null) {
 			everything = new ArrayList<>(Options.ALL.values());
-			Options.MODULES.forEach(m -> everything.remove(m.option()));
+			everything.remove(Options.MODULES.getLast().option());
 			everything.addAll(Vanilla.all());
 		}
 		found = find(everything, text);
