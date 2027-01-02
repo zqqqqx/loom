@@ -45,6 +45,7 @@ Loom has no server of its own, no telemetry and no ads. It will only connect to:
 - Microsoft, Xbox and Minecraft services, to sign you in and check that you own the game
 - Mojang, to download the game and Java
 - Fabric, to download the mod loader
+- GitHub, to look for a new version of Loom. It is only downloaded when you click
 - Modrinth, to search for and download mods, resource packs, shaders and modpacks
 - MCTiers, only if you switch on PvP tiers. It gets the public account ids of the players near you
 - Sites on Modrinth's list of allowed hosts, if a modpack you import links to files there

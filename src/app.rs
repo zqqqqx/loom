@@ -151,6 +151,7 @@ pub struct App {
     pub inside: Inside,
     /// The client's settings while the first question is open.
     pub choice: Option<crate::client::Settings>,
+    pub update: crate::update::Update,
     pub picking: Option<Task<Option<PathBuf>>>,
     /// The islands changed and have to be loaded again.
     pub new_scene: bool,
@@ -254,6 +255,7 @@ impl App {
             tab: Tab::Items(Kind::Mod),
             inside: Inside::default(),
             choice: None,
+            update: Default::default(),
             picking: None,
             new_scene: false,
             motion: Motion::Still,
@@ -443,6 +445,10 @@ impl App {
             self.popup = Popup::None;
         } else if back && self.library.rename.take().is_none() && !self.packs.is_empty() {
             self.back();
+        }
+        // Tests only ask when they want to.
+        if self.shot.is_none() || self.update_asked() {
+            self.watch_update(ctx);
         }
         self.library_keys(keys, enter);
         if step != 0 && self.popup == Popup::None {
@@ -809,7 +815,7 @@ impl App {
             d.painter.rect_filled(d.rect(x - 4.0, 1024.0, 8.0, 8.0), 0.0, d.white(if i == self.current { 1.0 } else { 0.32 }));
         }
         self.new_pack_button(d);
-        d.text(d.w - 48.0, 1028.0, Align2::RIGHT_CENTER, 17.0, concat!("Loom ", env!("CARGO_PKG_VERSION")), 0.45);
+        self.update_corner(d);
     }
     /// A setting of Loom itself: all islands or only one on the start view.
     /// How long something moves, nothing if the player does not like that.
@@ -1245,6 +1251,8 @@ impl App {
                 "worlds" => self.tab = Tab::Worlds,
                 "pictures" => self.tab = Tab::Pictures,
                 "islands" => self.show_page(Page::Islands),
+                "update" => self.check_update(ctx, true),
+                "download" => self.get_update(ctx),
                 "modules" => self.page = Page::Modules,
                 "import" => {
                     let from = std::env::var("LOOM_FROM").unwrap_or("NoRisk|Test".into());

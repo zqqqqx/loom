@@ -23,6 +23,7 @@ mod scene;
 mod session;
 mod sharing;
 mod task;
+mod update;
 mod worlds;
 
 fn main() -> eframe::Result {
@@ -62,6 +63,7 @@ fn main() -> eframe::Result {
         _ => None,
     };
     let testing = shot.is_some();
+    update::clean();
     let mut viewport = eframe::egui::ViewportBuilder::default().with_title("Loom").with_inner_size([1280.0, 720.0]).with_min_inner_size([960.0, 540.0]).with_decorations(false);
     if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../client/src/main/resources/assets/loom/icon.png")) {
         viewport = viewport.with_icon(icon);

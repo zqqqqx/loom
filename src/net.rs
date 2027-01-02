@@ -127,11 +127,11 @@ fn is_complete(path: &Path, size: u64) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     /// Serves `body` for every request on a local port.
-    fn serve(body: &'static [u8]) -> String {
+    pub fn serve(body: &'static [u8]) -> String {
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", server.local_addr().unwrap());
         std::thread::spawn(move || {
