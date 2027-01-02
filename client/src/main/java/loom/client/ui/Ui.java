@@ -144,6 +144,10 @@ public final class Ui {
 	public void sprite(Identifier sprite, float x, float y, float size) {
 		Game.sprite(g, sprite, px(x), px(y), px(size));
 	}
+	/** A whole picture, stretched to the box. */
+	public void picture(Identifier name, float x, float y, float w, float h) {
+		g.blit(name, px(x), px(y), px(x + w), px(y + h), 0, 1, 0, 1);
+	}
 	/** What is drawn until `unbox` uses the game's own 16 pixel boxes. */
 	public void gameBox(float x, float y, float size) {
 		g.pose().pushMatrix();

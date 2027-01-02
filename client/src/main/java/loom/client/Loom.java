@@ -3,6 +3,7 @@ package loom.client;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import loom.client.ui.MenuScreen;
+import loom.client.ui.PointsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
@@ -14,7 +15,9 @@ public final class Loom implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		Servers.start();
 		Bridge.start();
+		Options.get("points.list").run = () -> Minecraft.getInstance().gui.setScreen(new PointsScreen(Minecraft.getInstance().gui.screen(), null));
 	}
 
 	/** The menu opens over the game and the title screen, but never over something the player is typing in. */

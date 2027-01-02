@@ -77,6 +77,8 @@ public final class Options {
 			out.step = o.get("step").getAsDouble();
 		}
 		if (o.has("hint")) out.hint = o.get("hint").getAsString();
+		if (o.has("zero")) out.zero = o.get("zero").getAsString();
+		if (o.has("note")) out.note = o.get("note").getAsString();
 		if (o.has("unit")) out.unit = o.get("unit").getAsString();
 		if (o.has("choices")) out.choices = o.getAsJsonArray("choices").asList().stream().map(JsonElement::getAsString).toList();
 		add(out, o.has("value") ? o.get("value").getAsDouble() : o.has("on") && o.get("on").getAsBoolean() ? 1 : 0, parent);

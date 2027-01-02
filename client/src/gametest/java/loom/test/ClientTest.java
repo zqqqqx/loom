@@ -26,6 +26,7 @@ public final class ClientTest implements FabricClientGameTest {
 				test.waitTicks(40);
 				more(part, world);
 			}
+			if (part.equals("life") || part.equals("title")) new TitleTest(new Steps(test)).run();
 			return;
 		}
 		try (var world = context.worldBuilder().create()) {
@@ -157,6 +158,7 @@ public final class ClientTest implements FabricClientGameTest {
 		var life = new LifeTest(steps, world);
 		if (which.equals("life") || which.equals("chat")) life.chat();
 		if (which.equals("life") || which.equals("items")) life.items();
+		if (which.equals("life") || which.equals("play")) life.play();
 	}
 
 	private static java.nio.file.Path config() {

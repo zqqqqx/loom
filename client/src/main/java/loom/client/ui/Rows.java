@@ -8,6 +8,8 @@ import loom.client.Option;
 final class Rows {
 	/** The slider being dragged and the key being chosen. */
 	Option dragging, binding, typing;
+	/** The whole text is selected, so typing replaces it. */
+	boolean fresh;
 	private final Ui ui;
 
 	Rows(Ui ui) {
@@ -24,7 +26,9 @@ final class Rows {
 		int tone = off ? Ui.FAINT : Ui.WHITE;
 		float room = w - (o.type == Option.Type.NUMBER ? 450 : 160);
 		if (found == null) {
-			ui.text(ui.fit(o.shortName(), room, 3), x, mid, 3, tone);
+			String note = o.blocked() ? "Off on this server" : o.note;
+			ui.text(ui.fit(o.shortName(), room, 3), x, note.isEmpty() ? mid : mid - 11, 3, tone);
+			if (!note.isEmpty()) ui.text(ui.fit(note, room, 2), x, mid + 15, 2, o.blocked() ? 0xFFFFD479 : Ui.FAINT);
 			if (more) ui.chevron(x + w - 80, mid, open, Ui.FAINT);
 		} else {
 			marked(ui.fit(o.name, room, 3), found, x, mid - 15);
@@ -66,6 +70,9 @@ final class Rows {
 				if (chip(o, text, right, mid, Math.max(44, ui.width(text, 3) + 28), asks)) binding = o;
 			}
 			case TEXT -> { }
+			case BUTTON -> {
+				if (chip(o, "Open", right, mid, ui.width("Open", 3) + 36, false)) o.run.run();
+			}
 			case COLOR -> {
 				ui.box(right - 44, mid - 14, 44, 28, Ui.alpha(Ui.WHITE, 0.3f));
 				ui.fill(right - 41, mid - 11, 38, 22, (int) (long) o.get());
@@ -132,7 +139,7 @@ final class Rows {
 		if (o.type == Option.Type.COLOR) colors(o, x, y + 2, w);
 		else if (below(o) > 0) field(o, x, y - 8, w);
 	}
-	private void field(Option o, float x, float y, float w) {
+	void field(Option o, float x, float y, float w) {
 		boolean on = typing == o;
 		float lit = ui.move("f" + o.id, on ? 1 : ui.over(x, y, w, 52) ? 0.4f : 0, 0.1f);
 		ui.box(x, y, w, 52, Ui.alpha(Ui.WHITE, 0.07f + 0.07f * lit));
@@ -140,10 +147,14 @@ final class Rows {
 		float room = w - 40;
 		// The end stays visible while typing.
 		while (on && ui.width(text, 3) > room) text = text.substring(1);
+		if (on && fresh) ui.fill(x + 15, y + 11, ui.width(text, 3) + 6, 30, Ui.alpha(Ui.WHITE, 0.25f));
 		if (text.isEmpty() && !on) ui.text(ui.fit(o.hint, room, 3), x + 18, y + 26, 3, Ui.alpha(Ui.WHITE, 0.3f));
 		else ui.text(ui.fit(text, room, 3), x + 18, y + 26, 3, Ui.WHITE);
 		if (on && System.nanoTime() / 530_000_000 % 2 == 0) ui.fill(x + 20 + ui.width(text, 3), y + 14, 3, 24, Ui.WHITE);
-		if (ui.hit(x, y, w, 52)) typing = o;
+		if (ui.hit(x, y, w, 52)) {
+			typing = o;
+			fresh = false;
+		}
 		else if (on && ui.pressed) typing = null;
 	}
 	/** Keys for the open field. Returns true if the field took it. */
@@ -153,7 +164,8 @@ final class Rows {
 		switch (event.key()) {
 			case InputConstants.KEY_ESCAPE, InputConstants.KEY_RETURN -> typing = null;
 			case InputConstants.KEY_BACKSPACE -> {
-				if (!text.isEmpty()) typing.text(event.hasControlDown() ? "" : text.substring(0, text.offsetByCodePoints(text.length(), -1)));
+				if (!text.isEmpty()) typing.text(fresh || event.hasControlDown() ? "" : text.substring(0, text.offsetByCodePoints(text.length(), -1)));
+				fresh = false;
 			}
 			default -> {
 				if (event.isPaste()) add(net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard());
@@ -167,7 +179,8 @@ final class Rows {
 		return true;
 	}
 	private void add(String more) {
-		String all = typing.text() + more.replaceAll("[\\r\\n]", " ");
+		String all = (fresh ? "" : typing.text()) + more.replaceAll("[\\r\\n]", " ");
+		fresh = false;
 		typing.text(all.length() > 250 ? all.substring(0, 250) : all);
 	}
 }

@@ -1,0 +1,53 @@
+[
+	{
+		"name": "Hypixel",
+		"hosts": [
+			"hypixel.net"
+		],
+		"no": [
+			"freelook",
+			"reach",
+			"texts",
+			"totems.others"
+		]
+	},
+	{
+		"name": "MCC Island",
+		"hosts": [
+			"mccisland.net"
+		],
+		"no": [
+			"freelook",
+			"texts"
+		]
+	},
+	{
+		"name": "GommeHD",
+		"hosts": [
+			"gommehd.net"
+		],
+		"no": [
+			"texts",
+			"hitbox"
+		]
+	},
+	{
+		"name": "Timolia",
+		"hosts": [
+			"timolia.de"
+		],
+		"no": [
+			"texts",
+			"hitbox"
+		]
+	},
+	{
+		"name": "PvP Legacy",
+		"hosts": [
+			"pvplegacy.net"
+		],
+		"no": [
+			"texts"
+		]
+	}
+]

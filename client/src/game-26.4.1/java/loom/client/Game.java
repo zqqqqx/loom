@@ -1,5 +1,8 @@
 package loom.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import com.mojang.authlib.services.MinecraftServicesDiscoveryService;
 import java.net.Proxy;
 import java.util.Optional;
@@ -40,6 +43,19 @@ public final class Game {
 		} catch (Exception e) {
 			Loom.LOG.warn("The friends connection stays open: {}", e.toString());
 		}
+	}
+	/** Makes a picture drawable under this name. Run the answer to throw it away. */
+	public static Runnable picture(Identifier name, NativeImage image) {
+		var textures = Minecraft.getInstance().getTextureManager();
+		TextureResources made;
+		try (image) {
+			made = TextureResources.from2dImage(name::toString, image);
+		}
+		textures.registerProvider(name, new ExternalTextureProvider(made));
+		return () -> {
+			textures.release(name);
+			made.close();
+		};
 	}
 	/** The parts of a text with their style, in order. */
 	public static void parts(Component text, BiConsumer<Style, String> each) {

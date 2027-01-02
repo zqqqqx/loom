@@ -34,8 +34,10 @@ public final class WorldData {
 		file = null;
 		if (current == null) return data;
 		since = System.nanoTime();
+		loom.client.play.Again.in();
 		var own = mc.getSingleplayerServer();
 		var server = mc.getCurrentServer();
+		if (own != null) Servers.free();
 		if (own != null) file = own.getWorldPath(LevelResource.ROOT).resolve("loom.json").normalize();
 		else if (server != null) file = server(server.ip);
 		if (file == null) return data;

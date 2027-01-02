@@ -146,6 +146,54 @@
 				]
 			},
 			{
+				"name": "World",
+				"options": [
+					{
+						"id": "points",
+						"name": "Waypoints",
+						"words": "wegpunkte markierung todespunkt koordinaten karte",
+						"options": [
+							{
+								"id": "points.key",
+								"name": "Key for a new point",
+								"type": "key",
+								"words": "taste",
+								"value": 5
+							},
+							{
+								"id": "points.list",
+								"name": "All points here",
+								"type": "button",
+								"words": "liste verwalten löschen"
+							},
+							{
+								"id": "points.death",
+								"name": "Mark where I died",
+								"words": "tod todespunkt",
+								"on": true
+							},
+							{
+								"id": "points.far",
+								"name": "Show the distance",
+								"words": "entfernung",
+								"on": true
+							},
+							{
+								"id": "points.reach",
+								"name": "Visible up to",
+								"words": "sichtweite entfernung",
+								"min": 0,
+								"max": 10000,
+								"step": 250,
+								"value": 0,
+								"unit": " m",
+								"zero": "Always"
+							}
+						]
+					}
+				]
+			},
+			{
 				"name": "Items",
 				"options": [
 					{
@@ -274,6 +322,140 @@
 								"step": 5,
 								"value": 100,
 								"unit": "%"
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "Comfort",
+				"options": [
+					{
+						"id": "shots",
+						"name": "Screenshot preview",
+						"words": "bildschirmfoto vorschau kopieren zwischenablage",
+						"on": true,
+						"options": [
+							{
+								"id": "shots.time",
+								"name": "Show it for",
+								"words": "dauer",
+								"min": 1,
+								"max": 15,
+								"step": 1,
+								"value": 4,
+								"unit": " s"
+							},
+							{
+								"id": "shots.copy",
+								"name": "Copy every screenshot",
+								"words": "kopieren automatisch zwischenablage"
+							}
+						]
+					},
+					{
+						"id": "again",
+						"name": "Auto reconnect",
+						"words": "automatisch verbinden wiederverbinden",
+						"options": [
+							{
+								"id": "again.tries",
+								"name": "Tries",
+								"words": "versuche",
+								"min": 1,
+								"max": 20,
+								"step": 1,
+								"value": 3,
+								"unit": ""
+							},
+							{
+								"id": "again.wait",
+								"name": "First wait",
+								"words": "warten",
+								"min": 1,
+								"max": 60,
+								"step": 1,
+								"value": 5,
+								"unit": " s"
+							},
+							{
+								"id": "again.kick",
+								"name": "Also after a kick",
+								"words": "rauswurf"
+							}
+						]
+					},
+					{
+						"id": "texts",
+						"name": "Text shortcuts",
+						"words": "textkürzel autotext makro befehl taste nachricht",
+						"options": [
+							{
+								"id": "texts.send",
+								"name": "Send right away",
+								"words": "sofort senden",
+								"on": true
+							},
+							{
+								"id": "texts.1",
+								"name": "Text 1",
+								"type": "macro",
+								"words": "kürzel nachricht befehl",
+								"hint": "/home"
+							},
+							{
+								"id": "texts.2",
+								"name": "Text 2",
+								"type": "macro",
+								"words": "kürzel nachricht befehl",
+								"hint": "A message or a command"
+							},
+							{
+								"id": "texts.3",
+								"name": "Text 3",
+								"type": "macro",
+								"words": "kürzel nachricht befehl",
+								"hint": "A message or a command"
+							},
+							{
+								"id": "texts.4",
+								"name": "Text 4",
+								"type": "macro",
+								"words": "kürzel nachricht befehl",
+								"hint": "A message or a command"
+							},
+							{
+								"id": "texts.5",
+								"name": "Text 5",
+								"type": "macro",
+								"words": "kürzel nachricht befehl",
+								"hint": "A message or a command"
+							},
+							{
+								"id": "texts.6",
+								"name": "Text 6",
+								"type": "macro",
+								"words": "kürzel nachricht befehl",
+								"hint": "A message or a command"
+							}
+						]
+					},
+					{
+						"id": "home",
+						"name": "Main menu",
+						"words": "hauptmenü startbildschirm titel",
+						"on": true,
+						"options": [
+							{
+								"id": "home.last",
+								"name": "Button for the last server",
+								"words": "letzter server beitreten",
+								"on": true
+							},
+							{
+								"id": "home.realms",
+								"name": "Hide Realms",
+								"words": "ausblenden"
 							}
 						]
 					}

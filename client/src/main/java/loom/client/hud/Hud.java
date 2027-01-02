@@ -3,6 +3,8 @@ package loom.client.hud;
 import java.util.List;
 import loom.client.Option;
 import loom.client.Options;
+import loom.client.play.Points;
+import loom.client.play.Shots;
 import loom.client.ui.HudScreen;
 import loom.client.ui.Ui;
 import net.minecraft.client.Minecraft;
@@ -30,11 +32,15 @@ public final class Hud {
 
 	public static void draw(GuiGraphicsExtractor g) {
 		var mc = Minecraft.getInstance();
-		if (mc.player == null || mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;
+		if (mc.player == null) return;
+		Points.watch(mc.player);
+		if (mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudScreen || mc.gui.hud.getDebugOverlay().showDebugScreen()) return;
 		long start = System.nanoTime();
 		UI.begin(g);
 		UI.shadow = SHADOW.active();
+		Points.draw(UI);
 		for (HudPart p : PARTS) if (p.option.active()) p.show(UI, false);
+		Shots.draw(UI);
 		UI.end();
 		cost += ((System.nanoTime() - start) - cost) * 0.02;
 	}

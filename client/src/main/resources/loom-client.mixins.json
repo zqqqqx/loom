@@ -2,6 +2,6 @@
 	"required": true,
 	"package": "loom.client.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"client": ["CameraMixin", "ChatAccess", "ChatMixin", "ChatScreenMixin", "ContainerMixin", "ContentsMixin", "FireMixin", "FogMixin", "GameModeMixin", "HandMixin", "HudMixin", "ItemMixin", "KeyMappingAccess", "KeyboardMixin", "LightMixin", "MinecraftAccess", "MouseMixin", "NameMixin", "OptionInstanceAccess", "RealmsClientAccess", "ScreenAccess", "TooltipMixin"],
+	"client": ["CameraMixin", "ChatAccess", "ChatMixin", "ChatScreenMixin", "ConnectMixin", "ContainerMixin", "ContentsMixin", "FireMixin", "FogMixin", "GameModeMixin", "HandMixin", "HudMixin", "ItemMixin", "KeyMappingAccess", "KeyboardMixin", "LightMixin", "LostMixin", "MinecraftAccess", "MouseMixin", "NameMixin", "OptionInstanceAccess", "RealmsClientAccess", "ScreenAccess", "ScreenshotMixin", "TitleMixin", "TooltipMixin"],
 	"injectors": { "defaultRequire": 1 }
 }

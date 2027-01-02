@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Locale;
 import loom.client.Keys;
 import loom.client.Option;
+import loom.client.play.Shots;
 import loom.client.Options;
 import loom.client.mixin.ChatAccess;
 import loom.client.ui.Ui;
@@ -75,6 +76,7 @@ public final class ChatBar {
 	public static boolean click(MouseButtonEvent event) {
 		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && SEARCH.active()) return copy(event.x(), event.y());
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
+		if (Shots.click(UI)) return true;
 		// Used by the next picture. Clicks on messages still reach the game.
 		UI.pressed = true;
 		return false;

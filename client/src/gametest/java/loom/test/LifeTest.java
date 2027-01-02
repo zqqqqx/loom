@@ -7,6 +7,7 @@ import java.util.List;
 import loom.client.Options;
 import loom.client.chat.Chat;
 import loom.client.items.Slots;
+import loom.client.play.Points;
 import loom.client.mixin.ChatAccess;
 import loom.client.mixin.ScreenAccess;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -158,5 +159,48 @@ final class LifeTest {
 		s.shot("name");
 		s.run(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 		command("gamemode creative @a");
+	}
+
+	void play() {
+		s.run(mc -> {
+			Options.get("points").set(1);
+			Options.get("texts").set(1);
+			Options.get("texts.1").set(InputConstants.KEY_J);
+			Options.get("texts.1").text("on my way");
+			mc.gui.hud.getChat().clearMessages(true);
+		});
+		// A new point gets its name right away.
+		s.in.pressKey(InputConstants.KEY_B);
+		s.test.waitTicks(5);
+		s.in.typeChars("Base");
+		s.test.waitTicks(3);
+		s.in.pressKey(InputConstants.KEY_RETURN);
+		s.test.waitTicks(3);
+		check(s.ask(mc -> mc.gui.screen() == null && Points.all().size() == 1 && Points.all().getFirst().name.equals("Base")), "a key marks this place and asks for its name, not " + s.ask(mc -> Points.all().stream().map(p -> p.name).toList()));
+		command("execute as @a at @s run tp @s ~ ~ ~-20 0 0");
+		s.test.waitTicks(10);
+		s.shot("point");
+		command("execute as @a at @s run tp @s ~ ~ ~ 25 0");
+		s.test.waitTicks(5);
+		s.shot("point-aside");
+		command("kill @a");
+		s.test.waitTicks(10);
+		s.run(mc -> mc.player.respawn());
+		s.test.waitTicks(20);
+		check(s.ask(mc -> Points.all().size() == 2 && Points.all().getLast().name.equals(Points.DEATH)), "a death is marked");
+		s.run(mc -> mc.gui.setScreen(new loom.client.ui.PointsScreen(null, null)));
+		s.test.waitTicks(10);
+		s.shot("points");
+		s.in.pressKey(InputConstants.KEY_ESCAPE);
+		s.test.waitTicks(3);
+
+		s.in.pressKey(InputConstants.KEY_J);
+		s.test.waitTicks(5);
+		check(lines().getFirst().endsWith("on my way"), "a key sends a text");
+
+		s.in.pressKey(o -> o.keyScreenshot);
+		s.test.waitTicks(25);
+		s.shot("preview");
+		check(lines().stream().noneMatch(l -> l.contains("screenshot")), "the picture comes instead of a message");
 	}
 }
